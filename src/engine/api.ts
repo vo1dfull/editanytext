@@ -1,6 +1,7 @@
 import { FontBook } from './fonts'
 import { works } from './surface'
-import { Session, heal, pageStyle, renderNew, type Page } from './session'
+import { erase, painted } from './erase'
+import { Session, pageStyle, renderNew, type Page } from './session'
 import type { Face, FitResult, Overrides, Patch, Quad, Style } from './types'
 
 let book: FontBook
@@ -80,7 +81,9 @@ export const api = {
     return renderNew(page(pid), { ...s, face, native: s.native && !o.faceKey }, text, o)
   },
   async fonts() { await book.init(); return [...book.faces.values()].filter(f => f.src !== 'pdf').map(f => ({ key: f.key, label: f.label, weight: f.weight, italic: f.italic })) },
-  heal(pid: string, mask: Uint8Array, x: number, y: number, w: number, h: number) { return heal(page(pid), mask, { x, y, w, h }) },
+  /** Takes away what is under the mask. When it needs the net it asks for it, and `healed` goes on with the answer. */
+  heal(pid: string, mask: Uint8Array, x: number, y: number, w: number, h: number, words: Quad[] = []) { return erase(page(pid), mask, { x, y, w, h }, words) },
+  healed(id: number, out: Float32Array | null) { return painted(id, out) },
   async addFont(id: string, label: string, buf: ArrayBuffer, src: 'pdf' | 'user', map?: Record<string, string>, space?: number, kern?: Record<string, number>) { return (await book.addFile(id, label, buf, src, map, space, kern)).key },
   addSystem(names: string[]) { for (const n of names) book.addSystem(n); return names.length },
 }

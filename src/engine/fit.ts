@@ -881,6 +881,7 @@ function gridOne(R: Region, text: string, c: Cand, spaced: boolean | null = null
     const ev = explain(R, c.face, b, ng, fx)
     if (!best || ev.E < best.E) best = { face: c.face, g: ng, fx, E: ev.E, ev }
   }
+  if (!best) return null // no real size comes near
   // Tinted edges move a letter by a third of a pixel, so settle where it starts before judging.
   for (const d of [-0.25, 0.25, -0.5, 0.5]) { const b: Cand = best!, ng: Geom = { ...b.g, x: b.g.x + d }, ev = explain(R, c.face, layout(c.face, text, ng.size), ng, b.fx); if (ev.E < b.E) best = { ...b, g: ng, E: ev.E, ev } }
   return best
@@ -896,7 +897,8 @@ function climb(R: Region, text: string, c: Cand): Cand {
   const g = c.g
   if (g.angle || g.skew || g.size > 90 || (!c.fx.native && Math.abs(g.sx - 1) > 0.05)) return c
   let css = c.fx.native ?? `rgb(${c.ev!.colors[0].map(v => Math.round(v)).join(',')})`
-  let best: Cand = { ...(c.fx.native ? c : gridOne(R, text, c)!) }
+  const from = c.fx.native ? c : gridOne(R, text, c); if (!from) return c
+  let best: Cand = { ...from }
   const go = (size: number, track: number, x: number, y: number, sigma = best.g.sigma, gamma = 1) => {
     const ng: Geom = { ...best.g, size, x, y, track, sigma, gamma }, fx: Fx = { ...c.fx, native: css }
     const ev = explain(R, c.face, layout(c.face, text, size), ng, fx)

@@ -45,7 +45,7 @@ export function harmonicFill(img: Float32Array, mask: Uint8Array, w: number, h: 
       for (let ch = 0; ch < 3; ch++) p.c[i * 3 + ch] = (u.c[(y0 * u.w + x0) * 3 + ch] * (1 - ax) + u.c[(y0 * u.w + x1) * 3 + ch] * ax) * (1 - ay) + (u.c[(y1 * u.w + x0) * 3 + ch] * (1 - ax) + u.c[(y1 * u.w + x1) * 3 + ch] * ax) * ay
       hole.push(i)
     }
-    const it = n === 0 ? 40 : 24, om = 1.6
+    const it = hole.length > 150000 ? 9 : n === 0 ? 40 : 24, om = 1.6
     for (let t = 0; t < it; t++) for (const i of hole) {
       const x = i % p.w, y = (i / p.w) | 0
       const a = x > 0 ? i - 1 : i, b = x < p.w - 1 ? i + 1 : i, d = y > 0 ? i - p.w : i, e = y < p.h - 1 ? i + p.w : i

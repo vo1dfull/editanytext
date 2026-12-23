@@ -355,43 +355,4 @@ export async function renderNew(page: Page, s0: Style, text: string, o: Override
   return { ...pack(before, out, r, page), box: [P(0, -t), P(a, -t), P(a, b), P(0, b)], carets, grow: 0 }
 }
 
-/** Removes whatever is under the mask and rebuilds the background. */
-export function heal(page: Page, mask: Uint8Array, mr: Rect): Patch {
-  const pad = Math.max(24, Math.round(Math.max(mr.w, mr.h) * 0.6)), r = clampRect({ x: mr.x - pad, y: mr.y - pad, w: mr.w + 2 * pad, h: mr.h + 2 * pad }, page)
-  const I = crop3(page, r), m = new Uint8Array(r.w * r.h)
-  for (let y = 0; y < mr.h; y++) for (let x = 0; x < mr.w; x++) if (mask[y * mr.w + x]) { const X = x + mr.x - r.x, Y = y + mr.y - r.y; if (X >= 0 && Y >= 0 && X < r.w && Y < r.h) m[Y * r.w + X] = 1 }
-  // On a plain background, shadows and letter edges that stick out from under the brush go too.
-  const R = Math.round(Math.min(26, Math.max(6, Math.min(mr.w, mr.h) * 0.3))), wide = dilate(m, r.w, r.h, R), plain = harmonicFill(I, wide, r.w, r.h), rim = dilate(wide, r.w, r.h, 3), off = (i: number) => Math.abs(I[i * 3] - plain[i * 3]) + Math.abs(I[i * 3 + 1] - plain[i * 3 + 1]) + Math.abs(I[i * 3 + 2] - plain[i * 3 + 2])
-  let edge = 0, odd = 0; for (let i = 0; i < m.length; i++) if (rim[i] && !wide[i]) { edge++; const x = i % r.w, a = x < 4 ? i + 4 : i - 4; if (Math.abs(I[i * 3] - I[a * 3]) + Math.abs(I[i * 3 + 1] - I[a * 3 + 1]) + Math.abs(I[i * 3 + 2] - I[a * 3 + 2]) > 18) odd++ }
-  if (edge && odd / edge < 0.02) { const st: number[] = []; for (let i = 0; i < m.length; i++) if (m[i]) st.push(i); while (st.length) { const i = st.pop()!, x = i % r.w; for (const j of [x ? i - 1 : -1, x < r.w - 1 ? i + 1 : -1, i - r.w, i + r.w]) if (j >= 0 && j < m.length && !m[j] && wide[j] && off(j) > 9) { m[j] = 1; st.push(j) } } m.set(dilate(m, r.w, r.h, 1)) }
-  const near = dilate(m, r.w, r.h, 4), soft = harmonicFill(I, near, r.w, r.h)
-  // Flat surroundings get a clean smooth fill, anything else gets rebuilt from texture.
-  let n = 0, rough = 0
-  for (let i = 0; i < m.length; i++) if (near[i] && !m[i]) { n++; if (Math.abs(I[i * 3] - soft[i * 3]) + Math.abs(I[i * 3 + 1] - soft[i * 3 + 1]) + Math.abs(I[i * 3 + 2] - soft[i * 3 + 2]) > 14) rough++ }
-  let out: Float32Array
-  if (n && rough / n < 0.08) { out = harmonicFill(I, m, r.w, r.h); addGrain(out, m, Math.min(8, grain(I, near, r.w, r.h).mid)) }
-  else {
-    const k = Math.min(1, Math.sqrt(220000 / (r.w * r.h)))
-    if (k === 1) out = patchFill(I, m, r.w, r.h)
-    else {
-      const W = Math.round(r.w * k), H = Math.round(r.h * k), c = shrinkTo(I, m, r.w, r.h, W, H), f = patchFill(c.I, c.m, W, H)
-      out = I.slice()
-      for (let i = 0; i < m.length; i++) if (m[i]) {
-        const fx = Math.min(W - 1.001, Math.max(0, (i % r.w + 0.5) * W / r.w - 0.5)), fy = Math.min(H - 1.001, Math.max(0, (((i / r.w) | 0) + 0.5) * H / r.h - 0.5)), x = fx | 0, y = fy | 0, a = fx - x, b = fy - y
-        for (let ch = 0; ch < 3; ch++) out[i * 3 + ch] = (f[(y * W + x) * 3 + ch] * (1 - a) + f[(y * W + x + 1) * 3 + ch] * a) * (1 - b) + (f[((y + 1) * W + x) * 3 + ch] * (1 - a) + f[((y + 1) * W + x + 1) * 3 + ch] * a) * b
-      }
-      addGrain(out, m, Math.min(6, grain(I, near, r.w, r.h).mid * 0.7))
-    }
-  }
-  return pack(I, out, r, page)
-}
-function shrinkTo(I: Float32Array, m: Uint8Array, w: number, h: number, W: number, H: number) {
-  const o = new Float32Array(W * H * 3), k = new Uint8Array(W * H)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const x0 = Math.floor(x * w / W), x1 = Math.max(x0 + 1, Math.floor((x + 1) * w / W)), y0 = Math.floor(y * h / H), y1 = Math.max(y0 + 1, Math.floor((y + 1) * h / H)); let n = 0, a = 0, b = 0, c = 0
-    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = j * w + i; if (m[q]) { k[y * W + x] = 1; continue } n++; a += I[q * 3]; b += I[q * 3 + 1]; c += I[q * 3 + 2] }
-    if (n) { o[(y * W + x) * 3] = a / n; o[(y * W + x) * 3 + 1] = b / n; o[(y * W + x) * 3 + 2] = c / n }
-  }
-  return { I: o, m: k }
-}
 export type { RGB }

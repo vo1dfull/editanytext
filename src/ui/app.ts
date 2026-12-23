@@ -8,6 +8,7 @@ import { $, choice, dialog, h, hex, icon, rgb, stepper, toggle } from './dom'
 import { type Item, type Page, type Rect, Doc, bounds, cover, crop, height, hits, sidOf, take, turn, uid, width } from './doc'
 import { Editor } from './edit'
 import { blobOf, load, loadImage, toCanvas } from './files'
+import { eraser, ready, rub } from './eraser'
 import { type Quad, type Run, engine, engineAt, read, root, small, start, wake } from './rpc'
 import { Sizer } from './size'
 import { ACC, DESK, INK, Stage } from './stage'
@@ -138,7 +139,7 @@ const order = (a: Item, b: Item) => { const p = bounds(a.box), q = bounds(b.box)
 function setTool(t: Tool) {
   if (!doc?.page) return; void ed.finish(); tool = t; boxing = picking = words = lost = false; drag = null; asking = null; saving = false; hover = null; stroke = []
   frame = t === 'crop' ? { x: 0, y: 0, w: doc.page.w, h: doc.page.h } : null; ratio = 0
-  if (t === 'erase' || t === 'hide') doc.prepare(doc.page)
+  if (t === 'erase' || t === 'hide') doc.prepare(doc.page); if (t === 'erase') ready()
   for (const b of $('tools').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.t === t)); panel(); stage.redraw()
   if (frame) stage.fit() // the whole frame has to be in sight
 }
@@ -157,6 +158,8 @@ const grip = (): Pt | null => {
 }
 const onGrip = (p: Pt, e: PointerEvent) => { const g = grip(), s = stage.at(p); return !!g && Math.hypot(s.x - g.x, s.y - g.y) < (e.pointerType === 'touch' ? 23 : 14) }
 const onEdge = (p: Pt, e: PointerEvent) => sizer.hit(p, e.pointerType === 'touch', q => find(q))
+/** On the picture, or so close to it that it must be meant. */
+const near = (p: Pt, px = 0) => { const g = doc.page, m = px / stage.s; return p.x >= -m && p.y >= -m && p.x <= g.w + m && p.y <= g.h + m }
 const clampRect = (a: Pt, b: Pt, p: Page): Rect => { const x = Math.max(0, Math.round(Math.min(a.x, b.x))), y = Math.max(0, Math.round(Math.min(a.y, b.y))); return { x, y, w: Math.min(p.w, Math.round(Math.max(a.x, b.x))) - x, h: Math.min(p.h, Math.round(Math.max(a.y, b.y))) - y } }
 
 function edit(i: Item, caret: 'all' | 'end' = 'all') {
@@ -182,18 +185,51 @@ async function boxed(r: Rect) {
   p.items = [...p.items.filter(o => o.after || !mine.some(i => hits(inset(bounds(o.box)), bounds(i.box)))), ...mine].sort(order); say(`Found ${mine.length === 1 ? `“${mine[0].text}”` : mine.length + ' pieces of text'}`)
   if (mine.length === 1) edit(mine[0]); else { panel(); stage.redraw() }
 }
+/** The other words around the ones that go. */
+const near2 = (l: Item[], more: Quad[], less: Quad[]) => { const m = more.map(bounds); return [...less, ...l.map(i => i.box).filter(q => { const b = bounds(q), c = b.x + b.w / 2, d = b.y + b.h / 2; return m.some(r => hits(b, r)) && !more.some(z => inside(z, { x: c, y: d }, 0) || inside(q, { x: (z[0].x + z[2].x) / 2, y: (z[0].y + z[2].y) / 2 }, 0)) })] }
+/** A tap on a word is the same as rubbing over exactly that word. */
+function wipe2(i: Item) {
+  const q = i.box, was = brush, h = height(q), mid = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); brush = h * stage.s; const done = clean2([mid(q[0], q[3]), mid(q[1], q[2])]); brush = was; return done
+}
 async function clean2(pts: Pt[]) {
-  const p = doc.page, r = brush / stage.s / 2, xs = pts.map(q => q.x), ys = pts.map(q => q.y), a = clampRect({ x: Math.min(...xs) - r - 1, y: Math.min(...ys) - r - 1 }, { x: Math.max(...xs) + r + 1, y: Math.max(...ys) + r + 1 }, p)
+  const p = doc.page, r = brush / stage.s / 2, xs = pts.map(q => q.x), ys = pts.map(q => q.y), at = (x: number, y: number) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[i + 1] ?? a, u = b.x - a.x, v = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * u + (y - a.y) * v) / (u * u + v * v || 1))); if (Math.hypot(a.x + u * t - x, a.y + v * t - y) <= r) return true } return false }
+  // Nobody rubs exactly over a word. The words that were meant go from top to bottom, the ones that only got touched along the way stay whole.
+  const more: Quad[] = [], less: Quad[] = [], core: Quad[] = [], X0 = Math.min(...xs) - r, Y0 = Math.min(...ys) - r, area = { x: X0, y: Y0, w: Math.max(...xs) + r - X0, h: Math.max(...ys) + r - Y0 }, near: { n: number; h: number; on(u: number, v: number): Pt; part: number[] }[] = []; let best = 0
+  for (const i of p.items) {
+    const q = i.box, h = height(q), n = Math.max(1, Math.round(width(q) / Math.max(3, h * 0.2))), on = (u: number, v: number) => ({ x: q[0].x + (q[1].x - q[0].x) * u + (q[3].x - q[0].x) * v, y: q[0].y + (q[1].y - q[0].y) * u + (q[3].y - q[0].y) * v })
+    // A brush much smaller than the letters is meant for details, so it is taken as it is.
+    if (!hits(bounds(q), area) || r * 2 < h * 0.25) continue
+    const raw = Array.from({ length: n }, (_, k) => { let c = 0; for (let v = 0.1; v < 0.95; v += 0.1) { const s = on((k + 0.5) / n, v); if (at(s.x, s.y)) c++ } return c / 9 })
+    const part = raw.map((v, k) => { if (!v) return 0; let c = 0, m = 0; for (let d = -3; d <= 3; d++) if (raw[k + d]) { c += raw[k + d]; m++ } return c / m }); best = Math.max(best, ...part); near.push({ n, h, on, part })
+  }
+  const enough = Math.max(0.12, Math.min(0.6, best * 0.7))
+  if (best >= 0.15) for (const { n, h, on, part } of near) {
+    if (!part.some(v => v) && ![0.02, 0.98].some(v => part.some((_, k) => { const s = on((k + 0.5) / n, v); return at(s.x, s.y) }))) continue
+    // Ends fall between two letters: where there is the least going on.
+    const cut = (u: number) => { if (u <= 0 || u >= 1) return u; const L = n * 0.2 * h, lum = (z: Pt) => { const i = (Math.max(0, Math.min(p.h - 1, Math.round(z.y))) * p.w + Math.max(0, Math.min(p.w - 1, Math.round(z.x)))) * 4; return p.px[i] * 0.3 + p.px[i + 1] * 0.59 + p.px[i + 2] * 0.11 }, d = Math.max(1, h * 0.05) / L; let at = u, low = 1e9; for (let s = -9; s <= 9; s++) { const z = u + s * d; if (z < 0 || z > 1) continue; let lo = 255, hi = 0; for (let v = 0.12; v < 0.9; v += 0.04) { const l = lum(on(z, v)); if (l < lo) lo = l; if (l > hi) hi = l } const e = hi - lo + Math.abs(s) * 3; if (e < low) { low = e; at = z } } return at }
+    let from = 0; const u1 = 1 / (n * 0.2 * h), slab = (a: number, b: number, v0: number, v1: number) => [on(a, v0), on(b, v0), on(b, v1), on(a, v1)] as Quad
+    for (let k = 0; k < n;) { if (part[k] < enough) { k++; continue } let e = k; while (e < n && part[e] >= enough) e++; const a = Math.max(from, cut(k / n)), b = Math.max(a, cut(e / n)); if (a > from) less.push(slab(from, a, 0, 1)); const s = slab(a > 0 ? a : -0.15 * h * u1, b < 1 ? b : 1 + 0.15 * h * u1, -0.08, 1.1); more.push(s); core.push(slab(a, b, 0, 1)); for (const z of s) { xs.push(z.x); ys.push(z.y) } from = b; k = e }
+    if (from < 1) less.push(slab(from, 1, 0, 1))
+  }
+  const a = clampRect({ x: Math.min(...xs) - r - 1, y: Math.min(...ys) - r - 1 }, { x: Math.max(...xs) + r + 1, y: Math.max(...ys) + r + 1 }, p)
   if (a.w < 1 || a.h < 1) { stroke = []; return }
-  cleaning = true; fx.busy(quadOf(a)); stage.redraw(); work('Erasing')
+  cleaning = true; fx.busy(quadOf(a)); stage.redraw(); const say = () => eraser.state === 'loading' && eraser.part < 1 ? work('Getting the eraser ready', eraser.part) : work('Erasing'); say(); eraser.tell = say
   try {
-    const c = surface(a.w, a.h), x = c.getContext('2d')!; line(x, pts.map(q => ({ x: q.x - a.x, y: q.y - a.y })), r * 2)
+    const c = surface(a.w, a.h), x = c.getContext('2d')!; line(x, pts.map(q => ({ x: q.x - a.x, y: q.y - a.y })), r * 2); const paint = (l: Quad[]) => { for (const q of l) { x.beginPath(); for (const z of q) x.lineTo(z.x - a.x, z.y - a.y); x.fill() } }; if (more.length) { x.globalCompositeOperation = 'destination-out'; paint(less); x.globalCompositeOperation = 'source-over'; paint(more); x.globalCompositeOperation = 'destination-out'; paint(near2(p.items, more, less)); x.globalCompositeOperation = 'source-over'; paint(core) }
     const d = x.getImageData(0, 0, a.w, a.h).data, m = new Uint8Array(a.w * a.h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 100 ? 1 : 0
-    const patch = await engine.heal(p.id, m, a.x, a.y, a.w, a.h)
+    gaps(m, a.w, a.h, r, less.map(q => bounds(q.map(z => ({ x: z.x - a.x, y: z.y - a.y })) as Quad)))
+    const patch = await rub(p.id, m, a.x, a.y, a.w, a.h, p.items.map(i => i.box))
     const gone = (i: Item) => { const b = bounds(i.box); let n = 0, k = 0; for (let v = 0.1; v < 1; v += 0.2) for (let u = 0.02; u < 1; u += 0.04) { const X = Math.floor(b.x + b.w * u - a.x), Y = Math.floor(b.y + b.h * v - a.y); n++; if (X >= 0 && Y >= 0 && X < a.w && Y < a.h && m[Y * a.w + X]) k++ } return k / n > 0.5 }
     if (patch.w) doc.edit(p, [{ patch }], p.items.filter(i => !gone(i)))
   } catch (x) { oops(x, 'That could not be cleaned up.') }
-  cleaning = false; stroke = []; fx.busy(null); rest(); stage.redraw()
+  eraser.tell = () => {}; cleaning = false; stroke = []; fx.busy(null); rest(); stage.redraw()
+}
+/** Narrow slits left between two strokes of a scribble were meant to go as well. `less` are words that stay. */
+function gaps(m: Uint8Array, w: number, h: number, r: number, less: Rect[]) {
+  const z = Math.max(1, Math.ceil(r / 12)), W = Math.ceil(w / z), H = Math.ceil(h / z), R = Math.max(1, Math.round(r * 0.8 / z)), P = R + 1, A = W + 2 * P, B = H + 2 * P, k = new Uint8Array(A * B)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) k[(y + P) * A + x + P] = m[Math.min(h - 1, y * z) * w + Math.min(w - 1, x * z)]
+  const wide = (s: Uint8Array) => { const o = new Uint8Array(A * B), d: number[] = []; for (let b = -R; b <= R; b++) { const s = Math.floor(Math.sqrt(R * R - b * b)); d.push(b, s) } for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (s[y * A + x] && !(x && x < A - 1 && y && y < B - 1 && s[y * A + x - 1] && s[y * A + x + 1] && s[(y - 1) * A + x] && s[(y + 1) * A + x])) for (let q = 0; q < d.length; q += 2) { const Y = y + d[q]; if (Y >= 0 && Y < B) o.fill(1, Y * A + Math.max(0, x - d[q + 1]), Y * A + Math.min(A, x + d[q + 1] + 1)) } for (let i = 0; i < o.length; i++) if (s[i]) o[i] = 1; return o }
+  const big = wide(k), back = wide(big.map(v => v ? 0 : 1)); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (((y / z) | 0) + P) * A + ((x / z) | 0) + P; if (!m[y * w + x] && big[i] && !back[i] && !less.some(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h)) m[y * w + x] = 1 }
 }
 function line(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, pts: Pt[], w: number) {
   c.lineCap = c.lineJoin = 'round'; c.lineWidth = w; c.beginPath(); c.moveTo(pts[0].x, pts[0].y); for (const p of pts) c.lineTo(p.x, p.y); if (pts.length === 1) c.lineTo(pts[0].x + 0.01, pts[0].y); c.stroke()
@@ -209,10 +245,16 @@ const spot = (f: Rect, k: string): Pt => ({ x: f.x + (k.includes('w') ? 0 : k.in
 function shapeFrame(r: number) {
   ratio = r; const p = doc.page; if (r && frame) { let w = frame.w, H = w / r; if (H > p.h) { H = p.h; w = H * r } if (w > p.w) { w = p.w; H = w / r } const cx = frame.x + frame.w / 2, cy = frame.y + frame.h / 2; frame = { x: Math.max(0, Math.min(p.w - w, cx - w / 2)), y: Math.max(0, Math.min(p.h - H, cy - H / 2)), w, h: H } } panel(); stage.redraw()
 }
+/** What a drag from here would do to the frame. Nothing outside of it, so that moves the picture. */
+function frameAt(p: Pt, coarse: boolean): string {
+  const f = frame!, s = stage.at(p), a = stage.at(f), w = f.w * stage.s, H = f.h * stage.s, inn = s.x > a.x && s.x < a.x + w && s.y > a.y && s.y < a.y + H; let k = '', d = coarse ? 26 : 12; if (inn) d = Math.min(d, Math.max(6, Math.min(w, H) / 4))
+  for (const n of HAND) { const q = stage.at(spot(f, n)), g = Math.hypot(q.x - s.x, q.y - s.y); if (g < d) { d = g; k = n } }
+  return k || (!inn ? '' : f.w > doc.page.w - 1 && f.h > doc.page.h - 1 ? 'new' : 'move')
+}
 function dragFrame(p: Pt) {
   const pg = doc.page, f = frame0!, dx = p.x - start0!.x, dy = p.y - start0!.y
   if (handle === 'move') { frame = { ...f, x: Math.max(0, Math.min(pg.w - f.w, f.x + dx)), y: Math.max(0, Math.min(pg.h - f.h, f.y + dy)) }; return }
-  let x0 = f.x, y0 = f.y, x1 = f.x + f.w, y1 = f.y + f.h; const min = Math.min(8, pg.w, pg.h)
+  let x0 = f.x, y0 = f.y, x1 = f.x + f.w, y1 = f.y + f.h; const min = Math.min(Math.max(8, 16 / stage.s), f.w, f.h)
   if (handle.includes('w')) x0 = Math.max(0, Math.min(x1 - min, x0 + dx)); if (handle.includes('e')) x1 = Math.min(pg.w, Math.max(x0 + min, x1 + dx))
   if (handle.includes('n')) y0 = Math.max(0, Math.min(y1 - min, y0 + dy)); if (handle.includes('s')) y1 = Math.min(pg.h, Math.max(y0 + min, y1 + dy))
   if (ratio) {
@@ -234,21 +276,16 @@ stage.hands = {
     if (saving) { saving = false; panel() }
     if (busyText || !doc.page || cleaning) return false
     start0 = p
-    if (picking) return true
+    if (picking) return near(p)
     if (ed.cur) {
       if (onGrip(p, e)) { grab = 'move'; grab0 = { x: p.x, y: p.y, dx: ed.cur.ov.dx ?? 0, dy: ed.cur.ov.dy ?? 0, i: 0 }; return true }
       const g = onEdge(p, e); if (g) { grab = 'size'; sizer.down(g, p, e.pointerType === 'touch'); stage.el.style.cursor = sizer.cursor(g); return true }
       if (inside(ed.box(), p, 4 / stage.s)) { grab = 'text'; const i = ed.index(p); grab0.i = i; if (e.detail >= 3) ed.input.select(); else ed.input.setSelectionRange(i, i); ed.input.focus({ preventScroll: true }); blink(); return true }
     }
-    if (tool === 'text') return (boxing || (e.pointerType !== 'touch' && !find(p))) ? (drag = { x: p.x, y: p.y, w: 0, h: 0 }, true) : false
-    if (tool === 'erase') { stroke = [p]; pointer = p; stage.redraw(); return true }
-    if (tool === 'hide') { drag = { x: p.x, y: p.y, w: 0, h: 0 }; return true }
-    if (tool === 'crop' && frame) {
-      const s = stage.at(p), R = e.pointerType === 'touch' ? 26 : 12; let d = R; handle = ''
-      for (const k of HAND) { const q = stage.at(spot(frame, k)), g = Math.hypot(q.x - s.x, q.y - s.y); if (g < d) { d = g; handle = k } }
-      if (!handle && p.x > frame.x && p.x < frame.x + frame.w && p.y > frame.y && p.y < frame.y + frame.h) handle = 'move'
-      frame0 = { ...frame }; if (handle === 'move' && frame.w > doc.page.w - 1 && frame.h > doc.page.h - 1) { handle = 'new' } if (!handle) handle = 'new'; return true
-    }
+    if (tool === 'text') return near(p, boxing ? 14 : 4) && (boxing || (e.pointerType !== 'touch' && !find(p))) ? (drag = { x: p.x, y: p.y, w: 0, h: 0 }, true) : false
+    if (tool === 'erase') { if (!near(p, brush / 2)) return false; ready(); stroke = [p]; pointer = p; stage.redraw(); return true }
+    if (tool === 'hide') { if (!near(p, 14)) return false; drag = { x: p.x, y: p.y, w: 0, h: 0 }; return true }
+    if (tool === 'crop' && frame) { handle = frameAt(p, e.pointerType === 'touch'); frame0 = { ...frame }; return !!handle }
     return false
   },
   move(p, e) {
@@ -257,7 +294,7 @@ stage.hands = {
     if (grab === 'move') { ed.set({ dx: grab0.dx + p.x - grab0.x, dy: grab0.dy + p.y - grab0.y }); return }
     if (grab === 'text') { const i = ed.index(p); ed.input.setSelectionRange(Math.min(i, grab0.i), Math.max(i, grab0.i), i < grab0.i ? 'backward' : 'forward'); stage.redraw(); return }
     if (tool === 'erase' && stroke.length) { for (const c of e.getCoalescedEvents?.() ?? []) stroke.push(stage.toPage(c)); stroke.push(p); pointer = p }
-    else if (tool === 'crop' && handle) { if (handle === 'new') { frame0 = { x: start0!.x, y: start0!.y, w: 0, h: 0 }; const r = clampRect(start0!, p, doc.page); if (r.w > 4 && r.h > 4) { if (ratio) { if (r.w / r.h > ratio) r.w = r.h * ratio; else r.h = r.w / ratio } frame = r } } else dragFrame(p)  }
+    else if (tool === 'crop' && handle) { if (handle === 'new') { const g = doc.page, r = clampRect(start0!, p, g), m = 24 / stage.s; if (r.w < Math.min(m, g.w / 2) || r.h < Math.min(m, g.h / 2)) frame = { ...frame0! }; else { if (ratio) { if (r.w / r.h > ratio) r.w = r.h * ratio; else r.h = r.w / ratio } frame = r } } else dragFrame(p)  } // too thin to be meant
     else if (drag) drag = clampRect(start0!, p, doc.page)
     stage.redraw()
   },
@@ -266,30 +303,32 @@ stage.hands = {
     if (g === 'size' && !sizer.up() && ed.cur && sizer.twice(p, e.timeStamp)) sizer.nudge(0) // two taps on the border bring the old size back
     if (g) return
     if (picking) { picking = false; const pg = doc.page, x = Math.floor(p.x), y = Math.floor(p.y); if (x >= 0 && y >= 0 && x < pg.w && y < pg.h) { const i = (y * pg.w + x) * 4, c = [pg.px[i], pg.px[i + 1], pg.px[i + 2]] as [number, number, number]; if (ed.cur) ed.set({ fill: c }); else hideColor = hex(c) } panel(); if (ed.cur) ed.input.focus({ preventScroll: true }); return }
-    if (tool === 'erase' && stroke.length) { const far = stroke.some(q => Math.hypot(q.x - stroke[0].x, q.y - stroke[0].y) * stage.s > 5), i = !far && find(p, e.pointerType === 'touch'); if (i) { stroke = []; cleaning = true; fx.busy(i.box); work('Erasing'); stage.redraw(); void ed.wipe(doc.page, i).then(() => { cleaning = false; fx.busy(null); rest(); stage.redraw() }) } else void clean2(stroke); return }
+    if (tool === 'erase' && stroke.length) { const far = stroke.some(q => Math.hypot(q.x - stroke[0].x, q.y - stroke[0].y) * stage.s > 5), i = !far && find(p, e.pointerType === 'touch'); if (i) { stroke = []; cleaning = true; fx.busy(i.box); work('Erasing'); stage.redraw(); void (i.under || i.style || eraser.state === 'none' ? ed.wipe(doc.page, i) : ed.finish().then(() => wipe2(i))).then(() => { cleaning = false; fx.busy(null); rest(); stage.redraw() }) } else void clean2(stroke); return }
     if (tool === 'crop') { handle = ''; panel(); return }
     if (drag) { const r = drag; drag = null; if (tool === 'hide') hideArea(r); else if (Math.max(r.w, r.h) * stage.s > 8) void ed.finish().then(() => boxed(r)); else { this.tap(p, e) } stage.redraw() }
   },
   tap(p, e) {
     if (busyText || !doc.page) return
+    if (picking) { picking = false; panel(); if (ed.cur) ed.input.focus({ preventScroll: true }); return }
     const on = p.x >= 0 && p.y >= 0 && p.x < doc.page.w && p.y < doc.page.h
     if (tool === 'text') { const i = find(p, e.pointerType === 'touch'); if (i) edit(i); else if (ed.cur) void ed.finish(); else if (boxing || tool !== 'text' || !on || doc.page.state !== 'ready' || home()) return; else { lost = true; panel() } }
     else if (tool === 'add' && on) { const i = find(p); if (i?.style) edit(i, 'end'); else if (ed.cur) void ed.finish(); else addAt(p) }
   },
   hover(p, e) {
-    pointer = p; const el = stage.el; if (over !== !!p) { over = !!p; stage.redraw() } if (!p) sizer.hover(null)
+    pointer = p && doc?.page && near(p, brush / 2) ? p : null; const el = stage.el; if (over !== !!p) { over = !!p; stage.redraw() } if (!p) sizer.hover(null)
     if (!p || !doc?.page || !e) { if (hover) { hover = null; stage.redraw() } if (tool === 'erase') stage.redraw(); return }
     let cur = '', edge: ReturnType<typeof onEdge> = null
     if (picking) cur = 'crosshair'
     else if (ed.cur && onGrip(p, e)) cur = 'move'
     else if (ed.cur && (edge = onEdge(p, e))) { cur = sizer.cursor(edge); hover = null }
     else if (ed.cur && inside(ed.box(), p, 4 / stage.s)) cur = 'text'
+    else if (tool !== 'crop' && !near(p, tool === 'erase' ? brush / 2 : tool === 'hide' || boxing ? 14 : 4) && !find(p)) { cur = 'grab'; if (hover) { hover = null; stage.redraw() } }
     else if (tool === 'text' || tool === 'erase') { const i = find(p); if (i !== hover) { hover = i; clearTimeout(warmT); if (i && !ed.cur) warmT = window.setTimeout(() => { if (hover === i) ed.warm(doc.page, i) }, 110); stage.redraw() } cur = tool === 'erase' ? 'none' : i ? 'text' : 'crosshair' }
-    else if (tool === 'crop' && frame) { const s = stage.at(p); const k = HAND.find(k => { const q = stage.at(spot(frame!, k)); return Math.hypot(q.x - s.x, q.y - s.y) < 12 }); cur = k ? k + '-resize' : 'move' }
+    else if (tool === 'crop' && frame) { const k = frameAt(p, false); cur = !k ? 'grab' : k === 'new' ? 'crosshair' : k === 'move' ? k : k + '-resize' }
     else cur = tool === 'add' ? 'text' : 'crosshair'
     sizer.hover(edge); el.style.cursor = cur; if (tool === 'erase') stage.redraw()
   },
-  cancel() { if (grab === 'size') sizer.cancel(); grab = null; drag = null; stroke = []; handle = ''; stage.redraw() },
+  cancel() { if (grab === 'size') sizer.cancel(); if (handle && frame && frame0) frame = { ...frame0 }; grab = null; drag = null; stroke = []; handle = ''; stage.redraw() },
 }
 let warmT = 0, over = false
 
@@ -385,9 +424,9 @@ function layout() {
     for (const id of ['tray', 'edit', low.matches ? '' : 'tools', beside.matches ? '' : 'sheet', desk.matches ? '' : 'foot']) { const e = id && seen(id); if (e) b = Math.min(b, topOf(e)) }
     o.b = H - b; if (beside.matches && seen('sheet')) o.r = stage.W - sheet.offsetLeft
   }
-  const q = stage.pad, moved = q.t !== o.t || q.r !== o.r || q.b !== o.b || q.l !== o.l, room = stage.W + ' ' + stage.H, sized = !!ed.cur && ed.cur.past.length + ed.cur.future.length > 0; stage.pad = o
+  const q = stage.pad, moved = q.t !== o.t || q.r !== o.r || q.b !== o.b || q.l !== o.l, room = stage.W + ' ' + stage.H, sized = !!ed.cur && ed.cur.past.length + ed.cur.future.length > 0; stage.pad = o; stage.hang = !!ed.cur
   if (sized && !moved && room === lastRoom) return; lastRoom = room // the view stays put while someone picks a size
-  if (ed.cur && (touch() || !stage.fitted)) { stage.fitted = false; stage.reveal(ed.box(), sized ? 0 : touch() ? 30 : 13) } else if (moved && stage.fitted) stage.fit()
+  if (ed.cur && (touch() || !stage.fitted)) { stage.fitted = false; stage.reveal(ed.box(), sized ? 0 : touch() ? 30 : 13) } else if (!stage.fitted) stage.settle(); else if (moved) stage.fit()
 }
 stage.onsize = () => layout()
 
@@ -574,12 +613,12 @@ function chrome() {
   $<HTMLButtonElement>('undo').disabled = !doc.past.length && !ed.pending && !ed.cur?.past.length; $<HTMLButtonElement>('redo').disabled = !doc.next.length && !ed.cur?.future.length; $<HTMLButtonElement>('compare').disabled = !doc.page?.dirty && !ed.pending; $<HTMLButtonElement>('save').disabled = !doc.page
   foot()
 }
-const pages = h('span.pages.pill'), zoomv = h('button.num', { title: 'Show all of it (0)', onclick: () => stage.fit() })
+const pages = h('span.pages.pill'), zoomv = h('button.num', { title: 'Fit (0)', onclick: () => stage.fit() })
 $('foot').append(pages, h('span.zoom.pill', null, h('button', { 'aria-label': 'Zoom out', onclick: () => stage.zoom(1 / 1.35, undefined, undefined, true) }, '−'), zoomv, h('button', { 'aria-label': 'Zoom in', onclick: () => stage.zoom(1.35, undefined, undefined, true) }, '+')))
 let pageKey = ''
 function foot() {
   const k = doc ? doc.at + '/' + doc.pages.length : ''; if (k !== pageKey) { pageKey = k; pages.replaceChildren(...(doc.pages.length > 1 ? [h('button', { 'aria-label': 'Previous page', disabled: !doc.at, onclick: () => void turnTo(doc.at - 1) }, icon('<path d="m14.500 5.500-6.500 6.500 6.500 6.500"/>')), h('span.num', { 'aria-label': `Page ${doc.at + 1} of ${doc.pages.length}` }, `${doc.at + 1} of ${doc.pages.length}`), h('button', { 'aria-label': 'Next page', disabled: doc.at === doc.pages.length - 1, onclick: () => void turnTo(doc.at + 1) }, icon('<path d="m9.500 5.500 6.500 6.500-6.500 6.500"/>'))] : [])) }
-  const p = stage.page; zoomv.textContent = Math.round(stage.s * 100) + '%'; zoomv.setAttribute('aria-label', `Zoom ${Math.round(stage.s * 100)} percent, fit to window`); $('foot').hidden = !p; body.dataset.pages = String(doc?.pages.length ?? 0)
+  const p = stage.page, z = Math.round(stage.s * 100) + '%'; if (zoomv.textContent !== z) { zoomv.textContent = z; zoomv.setAttribute('aria-label', `Zoom ${z.slice(0, -1)} percent, fit to window`) } $('foot').hidden = !p; body.dataset.pages = String(doc?.pages.length ?? 0)
 }
 stage.onview = foot
 const peek = (on: boolean) => { stage.compare(on); $('compare').classList.toggle('on', on) }
@@ -591,6 +630,8 @@ async function step(back: boolean) {
 }
 
 $('done').onclick = () => void ed.finish(); $('nope').onclick = () => ed.cancel(); $('style').onclick = () => openTune(tune ? '' : 'style')
+// A click on a button doesn't leave it in focus, or the space bar would press it again instead of moving the picture.
+document.addEventListener('mousedown', e => { if (!ed.cur && (e.target as HTMLElement).closest?.('#bar button, #tray button, #tools button, #foot button')) { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur() } })
 // Pressing something in the panel leaves the typing where it is.
 $('deck').addEventListener('mousedown', e => { if (ed.cur && !touch() && (e.target as HTMLElement).closest('button')) e.preventDefault() })
 $('undo').onclick = () => void step(true); $('redo').onclick = () => void step(false); $('first').onclick = () => $('pick').click(); $('shoot').onclick = () => $('cam').click(); $('close').onclick = () => void goHome()
@@ -628,13 +669,14 @@ window.addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); void step(!e.shiftKey); return }
   if (mod && k === 'y') { e.preventDefault(); void step(false); return }
   if (mod && k === 'c' && !getSelection()?.toString()) { e.preventDefault(); void save('copy'); return }
+  if (mod && !e.shiftKey && !e.altKey && k === '0' && stage.page) { e.preventDefault(); stage.fit(); return }
   if (mod || e.altKey) return
   if (e.key === 'Escape') { if (picking) picking = false; else if (saving) saving = false; else if (asking) asking = null; else if (boxing) boxing = false; else if (words) words = false; else if (lost) lost = false; else if (ed.cur) ed.cancel(); else if (tool !== 'text') setTool('text'); stage.hands.cancel(); panel(); return }
   if (e.key === 'Enter' && !t.closest('button, summary, a')) { if (ed.cur) void ed.finish(); else if (tool === 'crop') applyCrop(); return }
-  if (e.key === ' ' && !t.closest('button, summary, input')) { e.preventDefault(); stage.space = true; stage.el.classList.add('hand'); return }
+  if (e.key === ' ' && !t.closest('button, summary, input:not([type=range])')) { e.preventDefault(); stage.space = true; stage.el.classList.add('hand'); return }
   if (t.matches('input[type=range]') && e.key.startsWith('Arrow')) return
   const tl = TOOLS.find(q => q[2] === k)
-  if (tl) setTool(tl[0]); else if (k === '+' || k === '=') stage.zoom(1.35, undefined, undefined, true); else if (k === '-') stage.zoom(1 / 1.35, undefined, undefined, true); else if (k === '0') stage.fit(); else if (k === '1') stage.zoom(1 / stage.s / (devicePixelRatio || 1), undefined, undefined, true)
+  if (tl) setTool(tl[0]); else if (k === '+' || k === '=') stage.zoom(1.35, undefined, undefined, true); else if (k === '-') stage.zoom(1 / 1.35, undefined, undefined, true); else if (k === '0') stage.fit(); else if (k === '1') stage.zoom(1 / stage.goal / (devicePixelRatio || 1), undefined, undefined, true)
   else if (k === '\\') peek(true); else if (k === '[' || k === ']') { brush = Math.max(6, Math.min(140, brush + (k === ']' ? 6 : -6))); ed.onsync() }
   else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); void turnTo(doc.at + (e.key === 'PageDown' ? 1 : -1)) }
 })
@@ -649,6 +691,7 @@ window.addEventListener('beforeunload', e => { if (doc?.unsaved || (ed.cur && !d
 // The phone keyboard shrinks the visible area; follow it instead of hiding under it.
 const vv = visualViewport, tallest = new Map<number, number>()
 const fitApp = () => {
+  stage.stir()
   if (!vv || vv.scale > 1.02) return // zoomed in with two fingers, not a keyboard
   const w = Math.round(vv.width), full = Math.max(tallest.get(w) ?? 0, vv.height), up = touch() && vv.height < full * 0.78, a = document.activeElement; tallest.set(w, full)
   document.documentElement.style.setProperty('--h', vv.height + 'px'); document.documentElement.style.setProperty('--top', vv.offsetTop + 'px')
@@ -681,4 +724,4 @@ front(); if (new URLSearchParams(location.search).has('sample')) void sample().c
 // Everything that takes a while to load starts quietly once the page is up, so the first tap is quick.
 const idle = (f: () => void) => 'requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 400)
 document.fonts.ready.then(() => idle(() => start().then(() => setTimeout(wake, 600), x => oops(x, 'The fonts did not load. Check your connection and reload.'))))
-if (import.meta.env.DEV) Object.assign(window, { pasteup: { get doc() { return doc }, ed, stage, sizer, grip, openFile, sidOf } })
+if (import.meta.env.DEV) Object.assign(window, { pasteup: { get doc() { return doc }, ed, stage, sizer, grip, openFile, sidOf, rubAt: (pts: Pt[], w: number) => { brush = w * stage.s; return clean2(pts) }, tapAt: (i: Item, old: number) => old ? ed.wipe(doc.page, i) : wipe2(i) } })

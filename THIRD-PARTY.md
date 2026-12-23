@@ -17,6 +17,12 @@ The MIT licence of this project covers our own code. These parts keep their own 
 
 The text readers in `public/models` are PP-OCRv6 from PaddleOCR, Apache-2.0. The files in `public/pdf` come from PDF.js, Apache-2.0.
 
+The eraser in `public/models/eraser.onnx` is LaMa (https://github.com/advimman/lama), Apache-2.0, by Roman Suvorov and others. It was exported by Carve (https://huggingface.co/Carve/LaMa-ONNX) and made smaller. It was trained on the Places2 photos.
+
+`src/ocr/ort` and `src/erase/ort` are changed copies of files from onnxruntime-web, MIT.
+
+The full Apache-2.0 text is in `licenses/Apache-2.0.txt`.
+
 ## Photo
 
 `src/ui/hero/motel.jpg` by Tim Mossholder, Wikimedia Commons, CC0.
