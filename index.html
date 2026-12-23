@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>EditAnyText: change the text in any photo or PDF, same font</title>
+<!-- The app takes its name from here. -->
+<meta name="application-name" content="EditAnyText">
+<meta name="description" content="Edit text in an image right in your browser. Tap a word to change text in a photo or edit PDF text, and it keeps the same font, size, colour and blur. Free, and nothing is uploaded.">
+<meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7.500' fill='%230071e3'/%3E%3Cpath d='M7 10.500V8.500h11v2M12.500 8.500v15M10.500 23.500h4' fill='none' stroke='%23fff' stroke-width='2.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M24 7v18' stroke='%23fff' stroke-width='2.200' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body data-mode="start">
+<div id="app">
+  <main id="stage" aria-label="Your picture">
+    <canvas id="pic" hidden></canvas>
+    <canvas id="over"></canvas>
+  </main>
+  <header id="bar">
+    <span class="left">
+      <button id="close" class="ic" aria-label="Close this file" title="Close"><svg viewBox="0 0 24 24"><path d="m6.500 6.500 11 11m0-11-11 11"/></svg></button>
+      <button id="mark" aria-label="About EditAnyText">Edit<b>Any</b>Text</button>
+    </span>
+    <span id="file"></span>
+    <span class="right">
+      <button id="undo" class="ic" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M8.500 5 4.500 9l4 4M5 9h9a5.250 5.250 0 0 1 0 10.500h-3.500"/></svg></button>
+      <button id="redo" class="ic" aria-label="Redo" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="m15.500 5 4 4-4 4M19 9h-9a5.250 5.250 0 0 0 0 10.500h3.500"/></svg></button>
+      <button id="compare" class="text" title="Hold to see how it was (\)" disabled>Before</button>
+      <button id="save" class="solid" title="Save (Ctrl+S)" disabled>Save</button>
+    </span>
+  </header>
+  <section id="home">
+    <div id="film"></div>
+    <h1>Change the words in any photo</h1><p id="boot" role="status">Getting ready</p>
+    <div id="choose">
+      <button class="solid big" id="first">Choose a photo or PDF</button>
+      <span class="also"><button class="text" id="shoot">Take a photo</button><button class="text" id="try" disabled>Try it on a photo</button></span>
+      <div id="going"></div>
+      <p><span class="desk">You can also drop it here. </span>Your files never leave this device.</p>
+    </div>
+  </section>
+  <section id="deck" aria-label="Tools">
+    <div id="foot"></div>
+    <div id="sheet" role="group" hidden></div>
+    <div id="dock">
+      <div id="tray"></div>
+      <div id="edit" hidden>
+        <button id="nope" class="ic" aria-label="Cancel" title="Cancel (Esc)"><svg viewBox="0 0 24 24"><path d="m6.500 6.500 11 11m0-11-11 11"/></svg></button>
+        <input id="type" type="text" aria-label="New words" placeholder="Type here" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button id="done" class="solid">Done</button>
+        <div id="fit" role="status"></div>
+        <button id="style" class="text" aria-expanded="false">Style</button>
+      </div>
+      <nav id="tools" aria-label="Tools"></nav>
+    </div>
+  </section>
+  <div id="say" role="status"></div>
+  <div id="drop" hidden><span>Drop it here</span></div>
+</div>
+<input id="pick" type="file" accept="image/*,application/pdf,.pdf" hidden>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<noscript>EditAnyText needs JavaScript to work.</noscript>
+<script>
+// If the app can't start, say so instead of leaving an empty page.
+(function () {
+  var bad = function (why) { var b = document.getElementById('boot'); if (!b) return; b.textContent = 'This browser can’t open the editor. ' + why }
+  var ok = false; try { ok = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])) } catch (e) { }
+  if (!ok) bad('Update it and try again. On an iPhone it needs iOS 16.4 or newer.')
+  else { addEventListener('error', function (e) { bad('Reload the page. If it keeps happening, this is why: ' + (e.message || 'part of the page did not load')) }, true); addEventListener('unhandledrejection', function (e) { bad('Reload the page. If it keeps happening, this is why: ' + (e.reason && e.reason.message || e.reason)) }) }
+})()
+</script>
+<script type="module" src="/src/ui/app.ts"></script>
+</body>
+</html>

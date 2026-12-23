@@ -1,0 +1,11 @@
+/* The line shown while something is going on. */
+.wait { display: flex; flex-direction: column; gap: 8px; transition: opacity .2s; }
+.wait-gone { opacity: 0; }
+.wait-words { font-size: 15px; line-height: 1.3; color: var(--soft, #6e6e73); }
+.wait-line { position: relative; height: 4px; border-radius: 2px; overflow: hidden; background: var(--fill, #e5e5ea); transform: translateZ(0); }
+.wait-line i { position: absolute; inset: 0; border-radius: 2px; background: var(--accent, #0a7aff); transform: translateX(-100%); will-change: transform; }
+/* No telling how long: a short piece glides from one end to the other. */
+.wait-open i { right: auto; width: 34%; animation: wait-glide 1.7s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes wait-glide { from { transform: translateX(-105%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .wait-open i { width: 100%; opacity: .22; transform: none; animation: wait-breathe 1.8s ease-in-out infinite alternate; } .wait { transition: none; } }
+@keyframes wait-breathe { from { opacity: .12; } to { opacity: .36; } }

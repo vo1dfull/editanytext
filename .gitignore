@@ -1,0 +1,7 @@
+node_modules
+dist
+core/target
+.vite
+.vercel
+shots
+.env*

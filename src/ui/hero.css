@@ -1,0 +1,7 @@
+/* The picture sits in its box whole, and its edges melt into the page. */
+.hero { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; container-type: size; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hero-in { position: relative; aspect-ratio: var(--w, 1080) / var(--h, 543); width: min(100cqw, 100cqh * var(--w, 1080) / var(--h, 543));
+  --e: linear-gradient(#0000, #000 3%, #000 98%, #0000), linear-gradient(90deg, #0000, #000 2%, #000 98%, #0000);
+  -webkit-mask-image: var(--e); mask-image: var(--e); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.hero-in > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.hero-in > canvas { opacity: 0; transition: opacity .25s; } .hero-in > .hero-on { opacity: 1; }

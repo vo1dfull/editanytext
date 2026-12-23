@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf8"><canvas id="c" width="1600" height="1008"></canvas><script type="module">
+// The joke card, drawn by us. Everything on it is made up.
+const F = '/node_modules/@fontsource/', face = async (n, u, w) => document.fonts.add(await new FontFace(n, `url(${F}${u})`, { weight: w }).load())
+await Promise.all([face('T', 'bowlby-one/files/bowlby-one-latin-400-normal.woff2', '400'), face('N', 'archivo-narrow/files/archivo-narrow-latin-700-normal.woff2', '700'), face('N', 'archivo-narrow/files/archivo-narrow-latin-600-normal.woff2', '600')])
+const c = document.getElementById('c'), g = c.getContext('2d'), INK = '#17181d', BLUE = '#1450b4'
+const path = (d, fill, line, w) => { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p) } if (line) { g.strokeStyle = line; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(p) } }
+const text = (s, x, y, font, fill = INK, sp = '0px') => { g.font = font; g.letterSpacing = sp; g.fillStyle = fill; g.fillText(s, x, y); return g.measureText(s).width }
+window.card = real => {
+  g.setTransform(1, 0, 0, 1, 0, 0); let b = g.createLinearGradient(0, 0, 1600, 1008); b.addColorStop(0, '#e9f4fb'); b.addColorStop(.55, '#f7f8f3'); b.addColorStop(1, '#fdf1e2'); g.fillStyle = b; g.fillRect(0, 0, 1600, 1008)
+  // the rainbow
+  g.save(); g.filter = 'blur(26px)'; g.globalAlpha = .42; ['#f0566a', '#f79a4b', '#f8da57', '#74cb86', '#5bb4ea', '#8f86dc'].forEach((k, i) => { g.strokeStyle = k; g.lineWidth = 50; g.beginPath(); g.ellipse(980, 1240, 1330 - i * 46, 1010 - i * 46, 0, Math.PI, Math.PI * 2); g.stroke() }); g.restore()
+  // title
+  text('ALOHA ISLAND', 66, 170, '400 118px T', BLUE, '1px'); text('LEGEND', 1330, 122, '700 50px N', '#d23b3b', '5px'); text('CARD', 1330, 170, '700 50px N', '#d23b3b', '5px')
+  g.fillStyle = BLUE; g.fillRect(66, 206, 1468, 9)
+  // the photo box
+  g.save(); g.beginPath(); g.roundRect(66, 262, 440, 540, 14); g.clip(); b = g.createLinearGradient(0, 262, 0, 802); b.addColorStop(0, '#5aa5e6'); b.addColorStop(1, '#2f74c4'); g.fillStyle = b; g.fillRect(66, 262, 440, 540); g.translate(286, 262)
+  path('M-190 560C-186 440 -120 412 -52 396L52 396C120 412 186 440 190 560Z', '#f08a2c'); path('M-120 430C-134 470 -138 510 -138 560M120 430C134 470 138 510 138 560', null, '#d9741b', 6)
+  path('M-46 330L-46 402C-30 436 30 436 46 402L46 330Z', '#dfa27c'); path('M-58 384L-94 412L-40 468L0 424L40 468L94 412L58 384C40 418 -40 418 -58 384Z', '#cf3030')
+  path('M-108 230C-132 222 -136 270 -110 284ZM108 230C132 222 136 270 110 284Z', '#e8ae88'); path('M-108 180C-112 300 -72 368 0 372C72 368 112 300 108 180C104 110 -104 110 -108 180Z', '#f2bd98')
+  path('M-126 262C-146 120 -92 52 0 52C92 52 146 120 126 262C118 250 112 226 108 196C60 208 -60 208 -108 196C-112 226 -118 250 -126 262Z', '#3a2418'); path('M-70 92C-30 74 30 72 66 90', null, '#5a3b29', 9)
+  for (const x of [-52, 52]) { g.fillStyle = '#ffffffb0'; g.beginPath(); g.roundRect(x - 42, 208, 84, 66, 24); g.fill(); g.strokeStyle = '#201b1a'; g.lineWidth = 10; g.stroke(); g.fillStyle = '#2a1c16'; g.beginPath(); g.arc(x, 243, 9, 0, 7); g.fill() }
+  path('M-10 236Q0 228 10 236M-94 232L-108 226M94 232L108 226', null, '#201b1a', 9); path('M-4 262C-14 288 -12 298 4 298', null, '#cf9069', 7); path('M-34 328Q2 344 36 324', null, '#a4553f', 8); g.restore()
+  // what it says
+  text('NAME', 560, 296, '600 36px N', BLUE, '3px'); const w = real ? 'McLOVIN' : 'FOGELL', W = text(w, -4000, 0, '700 146px N'); window.wide = { ...window.wide, [w]: W }; text(w, 560 + (568 - W) / 2, 440, '700 146px N')
+  const row = (a, v, x, y) => { const n = text(a, x, y, '600 40px N', BLUE, '1px'); text(v, x + n + 12, y, '700 50px N') }
+  row('HAIR', 'YES', 560, 548); row('EYES', '2', 860, 548); row('HEIGHT', 'TALL ENOUGH', 560, 622); row('CLASS', 'LEGEND', 560, 696); row('EXPIRES', 'NEVER', 560, 770)
+  // a scribble that is nobody's signature
+  g.save(); g.translate(84, 900); path(real ? 'M0 24C14 -50 26 -52 32 14C46 -44 58 -46 66 20C84 -6 92 -2 86 14C108 30 118 -60 128 -56C140 -48 112 26 142 20C170 10 160 -12 150 4C150 30 190 14 196 -6L208 20L228 -12C232 26 240 22 248 0C260 -10 266 14 276 16C310 14 340 -6 392 -14' : 'M8 28C12 -20 20 -46 36 -56C64 -62 84 -56 96 -54M4 -14C30 -18 50 -18 70 -20C74 20 104 20 100 -4C92 -20 74 -4 84 12C110 24 130 -14 142 -8C150 6 120 14 126 2L148 -8C148 40 130 58 116 46C130 20 160 14 176 0C186 -14 166 -14 168 8C180 26 200 -58 212 -54C220 -44 194 14 214 16C230 14 240 -58 252 -54C258 -40 232 18 256 16C300 10 340 2 396 -10', null, '#20418f', 6); g.restore(); g.fillStyle = '#17181d55'; g.fillRect(70, 944, 432, 3)
+  // bars that say nothing
+  let s = 9, x = 560; g.fillStyle = INK; while (x < 1520) { s = (s * 1103515245 + 12345) & 0x7fffffff; const a = 3 + (s >> 9) % 4 * 3, d = 4 + (s >> 17) % 4 * 3; g.fillRect(x, 836, Math.min(a, 1534 - x), 112); x += a + d }
+  return c.toDataURL('image/png')
+}
+window.ok = true
+</script>

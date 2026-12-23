@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf8"><style>body{margin:0;background:#f5f5f7}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import * as M from '/src/ui/hero/glass.ts'; const c = document.getElementById('c'); let g
+window.shot = async (view, t, k, tilt = [0, 0]) => { g ??= await M.Glass.make(c); const v = typeof view === 'string' ? M.VIEWS[view] : view, at = M.path(v, t); c.style.width = v.w + 'px'; c.style.height = v.h + 'px'; g.draw(v, { at, tilt }, Math.round(v.w * k), Math.round(v.h * k)); return c.toDataURL('image/png') }
+window.M = M; window.ok = true
+</script>
