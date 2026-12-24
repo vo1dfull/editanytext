@@ -231,24 +231,37 @@ export function refine(R: Region, text: string, c0: Cand, ps: P[], iters: number
   const run = (c: Cand, to: 0 | 1 = 1) => { c.ev = explain(R, c.face, l, c.g, c.fx, to); c.E = c.ev.E; return c }
   const span = Math.max(20, advance(l, c0.g))
   const step = (p: P, c: Cand): number => { const s = c.g.size; switch (p) { case 'fat': return 0.004; case 'halo': return 0.06; case 'bend': return 0.3 / span / span; case 'taper': return 0.5 / span / span; case 'x': case 'y': return 0.25; case 'size': return s * 0.008; case 'sx': return 0.004; case 'skew': case 'angle': return 0.004; case 'track': return 0.03; case 'gap': return 0.15; case 'sigma': return c.g.sigma < 0.2 ? 0.2 : 0.08; case 'gamma': return 0.05; case 'ow': return Math.max(0.05, s * 0.004); case 'sdx': case 'sdy': return 0.15; case 'sb': return 0.15 } }
+  // On a long line the smallest change of size moves the last letter by more than a stroke, and then nobody can tell which way is better.
+  // So every setting is changed on its own: letters get taller while the line keeps its length and its middle, and turn around the middle, not the start.
+  const has = (p: P) => ps.includes(p), W = l.width / l.em, count = l.units.length - 1, spaces = l.spaces[count] ?? 0, tall = -(l.t + l.b) / 2 / l.em
+  const fine = (p: P, c: Cand) => { const d = step(p, c), L = Math.max(20, W * c.g.size * c.g.sx); switch (p) { case 'size': return Math.max(d, 0.12); case 'sx': return Math.min(d, 0.5 * c.g.sx / L); case 'angle': return Math.min(d, 0.6 / L); case 'track': return has('sx') ? Math.min(0.1, 0.6 / Math.max(1, count)) : Math.min(d, 0.4 / Math.max(1, count)); case 'gap': return Math.min(d, 0.6 / Math.max(1, spaces)); default: return d } }
+  const moved = (c: Cand) => (u: number[]): Cand => {
+    const v = ps.map((p, i) => get(c, p) + u[i]), at = (p: P) => ps.indexOf(p), g = c.g, d = (p: P) => { const i = at(p); return i < 0 ? 0 : u[i] }, add = (p: P, q: number) => { const i = at(p); if (i >= 0) v[i] += q }, co = Math.cos(g.angle), si = Math.sin(g.angle)
+    const size = Math.max(2, g.size + d('size')), dt = d('track'); let sx = g.sx + d('sx'), low = 0, left = 0
+    if (at('sx') >= 0) { if (dt && W) sx -= dt * count / (W * g.size); if (at('size') >= 0) sx *= g.size / size; v[at('sx')] = sx; left -= d('sx') * W * g.size / 2 }
+    else if (d('size')) { const more = W * g.sx * (size - g.size); if (at('track') >= 0 && count > 0) add('track', -more / count); else left -= more / 2 }
+    low += tall * (size - g.size); left -= d('gap') * spaces / 2; if (at('sx') < 0) left -= dt * count / 2
+    { const L = W * g.size * g.sx / 2, da = d('angle'); low -= da * L }
+    add('x', left * co - low * si); add('y', left * si + low * co); return put(c, ps, v)
+  }
   let cur = run({ ...c0 }, 0), lam = 0.01
   // What is likely beforehand only decides where the picture itself can't.
   const pull = hunch ? ps.map(p => { const h = hunch[p]; return h ? 1 / (h[1] * h[1]) : 0 }) : null, soft = pull ? Math.max(cur.E, R.noise * R.noise * R.roi.length) / R.roi.length * 5 : 0
   const cost = (c: Cand) => { if (!pull) return c.E; let t = 0; ps.forEach((p, i) => { if (pull[i]) t += (get(c, p) - hunch![p]![0]) ** 2 * pull[i] }); return c.E + t * soft }
   for (let it = 0; it < iters; it++) {
-    const v = ps.map(p => get(cur, p))
+    const v = ps.map(p => get(cur, p)), go = moved(cur), B: number[][] = []
     for (let k = 0; k < n; k++) {
       if (timeUp()) return cur
-      const p = ps[k], d = step(p, cur), t = v.slice(); t[k] += d
-      run(put(cur, ps, t)); core.slope(k, d)
+      const p = ps[k], d = fine(p, cur), t = go(ps.map((_, i) => i === k ? d : 0))
+      run(t); core.slope(k, d); if (pull) B.push(ps.map((p, i) => (get(t, p) - v[i]) / d))
     }
     core.normal(n); const q = out(n * n + n), A = ps.map((_, a) => Array.from(q.subarray(a * n, a * n + n))), b = Array.from(q.subarray(n * n))
-    if (pull) ps.forEach((p, i) => { if (pull[i]) { A[i][i] += soft * pull[i]; b[i] -= soft * pull[i] * (v[i] - hunch![p]![0]) } })
+    if (pull) ps.forEach((p, i) => { if (!pull[i]) return; const w = soft * pull[i], o = v[i] - hunch![p]![0]; for (let a = 0; a < n; a++) { const q = B[a][i] * w; if (!q) continue; b[a] -= q * o; for (let z = 0; z < n; z++) A[a][z] += q * B[z][i] } })
     let ok = false, gain = 0
     for (let t = 0; t < 4; t++) {
       if (timeUp()) return cur
       const dv = solve(A.map((r, i) => r.map((x, j) => i === j ? x * (1 + lam) + 1e-6 : x)), b)
-      const nx = run(put(cur, ps, v.map((x, i) => x + dv[i])))
+      const nx = run(go(dv))
       const e = cost(nx), e0 = cost(cur); if (e < e0) { gain = 1 - e / e0; cur = nx; core.keep(); lam = Math.max(1e-5, lam * 0.3); ok = true; break }
       lam *= 6
     }

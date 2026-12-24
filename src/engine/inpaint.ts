@@ -72,7 +72,7 @@ function half(img: Float32Array, mask: Uint8Array, w: number, h: number) {
 }
 
 /** Rebuilds texture in the hole from look-alike patches around it. */
-export function patchFill(img: Float32Array, mask: Uint8Array, w: number, h: number): Float32Array {
+export function patchFill(img: Float32Array, mask: Uint8Array, w: number, h: number, quick = true): Float32Array {
   seed = 7
   const R = 3, pyr = [{ img, mask, w, h }]
   for (;;) {
@@ -119,16 +119,16 @@ export function patchFill(img: Float32Array, mask: Uint8Array, w: number, h: num
       }
       return d
     }
-    const em = n === 0 ? 2 : n === 1 ? 3 : 6
+    const big = quick && !!nnf && tg.length > 60000, em = big ? 1 : n === 0 ? 2 : n === 1 ? 3 : 6 // a big hole keeps what was found at half the size, and only settles it
     for (let e = 0; e < em; e++) {
       for (const i of tg) dist[i] = D(i, nn[i], 1e18)
-      for (let it = 0; it < (n === 0 ? 2 : 4); it++) {
+      for (let it = 0; it < (big ? 1 : n === 0 ? 2 : 4); it++) {
         const fw = it % 2 === 0, dx = fw ? -1 : 1
         for (let q = 0; q < tg.length; q++) {
           const i = tg[fw ? q : tg.length - 1 - q], x = i % W
           const a = i + dx; if (x + dx >= 0 && x + dx < W && nn[a] >= 0) { const s = nn[a] - dx; if (s >= 0 && s < N && okS[s] && s !== nn[i]) { const d = D(i, s, dist[i]); if (d < dist[i]) { dist[i] = d; nn[i] = s } } }
           const b = i + dx * W; if (b >= 0 && b < N && nn[b] >= 0) { const s = nn[b] - dx * W; if (s >= 0 && s < N && okS[s] && s !== nn[i]) { const d = D(i, s, dist[i]); if (d < dist[i]) { dist[i] = d; nn[i] = s } } }
-          for (let r = Math.max(W, H); r >= 2; r >>= 1) {
+          for (let r = big ? 4 : Math.max(W, H); r >= 2; r >>= 1) {
             const sx = (nn[i] % W) + ((rnd() * 2 - 1) * r | 0), sy = ((nn[i] / W) | 0) + ((rnd() * 2 - 1) * r | 0)
             if (sx < R || sy < R || sx >= W - R || sy >= H - R) continue
             const s = sy * W + sx; if (!okS[s]) continue

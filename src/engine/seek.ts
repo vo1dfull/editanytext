@@ -84,7 +84,7 @@ export function spaced(c: Cand, text: string, words: Span[], at: number): Cand {
   }
   if (v.some(q => !isFinite(q)) || Math.abs(v[3]) > S || Math.abs(v[1]) > 0.3) return c
   const wide: number[] = []; [...odd].forEach((w, n) => { const s = l.spaces[runs[w + 1].i] - 1; while (wide.length <= s) wide.push(0); wide[s] = v[5 + n] / S / g.sx })
-  return { ...c, g: { ...g, x: v[0], size: S * (1 + v[1]), taper: v[2], track: g.track + v[3], gap: g.gap + v[4], ...(wide.length ? { wide } : {}) } }
+  return { ...c, g: { ...g, x: v[0], size: S * (1 + v[1]), taper: v[2] / (1 + v[1]) ** 2, track: g.track + v[3], gap: g.gap + v[4], ...(wide.length ? { wide } : {}) } }
 }
 
 /** An italic font stood upright by hand, or the other way round, is only worth it when nothing else fits. */

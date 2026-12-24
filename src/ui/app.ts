@@ -393,7 +393,7 @@ const WEIGHT: Record<number, string> = { 100: 'Thin', 200: 'Extra Light', 300: '
 const faceName = (f: { label: string; weight: number; italic: boolean }) => [f.label, WEIGHT[f.weight] ?? f.weight, f.italic && 'Italic'].filter(Boolean).join(' ')
 const verdict = (m: number) => m >= 0.965 ? 'Exact match' : m >= 0.9 ? 'Very close match' : m >= 0.8 ? 'Close match' : 'Rough match'
 let syncs: (() => void)[] = [], fontList: { key: string; label: string; weight: number; italic: boolean }[] | null = null, fontQ = '', tune: '' | 'style' | 'font' = '', deep = false, tuned: unknown = null
-const sheet = $('sheet'), tray = $('tray'), body = document.body
+const sheet = $('sheet'), tray = $('tray'), body = document.body, page1 = $('front')
 let whole = false // a phone zooms in on the word, and back out once it is done
 ed.onsize = () => chrome()
 ed.onsync = () => { for (const f of syncs) f(); stage.redraw() }
@@ -435,6 +435,7 @@ function panel() {
   syncs = []; const e = ed.cur; if (tuned !== e) { tuned = e; tune = ''; fontQ = ''; deep = false }
   const mode = home() ? 'home' : busyText ? 'busy' : saving ? 'save' : e ? 'edit' : asking ? 'ask' : tool, was = body.dataset.mode
   body.dataset.mode = mode; body.dataset.read = doc?.page?.state ?? ''; body.dataset.found = String(doc?.page?.items.length ?? 0); body.dataset.ready = String(!!e?.ready); body.dataset.opening = String(mode === 'home' && !!busyText)
+  if (mode === 'home' && busyText) page1.scrollTop = 0 // that is where it says so
   if (mode === 'home') $('going').replaceChildren(...(busyText ? [wait.el] : [])); film(mode === 'home', !!busyText)
   $('edit').hidden = mode !== 'edit'; if (e && mode === 'edit') editBar(e)
   // The line above the tools
@@ -651,7 +652,7 @@ window.addEventListener('keydown', e => {
   if (mod && k === 's' && home()) { e.preventDefault(); return }
   if (mod && k === 's') { e.preventDefault(); void openSave(); return }
   if (mod && k === 'o') { e.preventDefault(); $('pick').click(); return }
-  if (home()) return
+  if (home()) { if (document.activeElement === body) page1.focus({ preventScroll: true }); return } // so the arrows and the space bar scroll it
   if (sizer.on) { if (e.key === 'Escape') { e.preventDefault(); stage.hands.cancel() } else if (!/^(Alt|Shift|Control|Meta)$/.test(e.key)) e.preventDefault(); return } // the hand comes first
   const bump = ed.cur && !field && (e.altKey && !mod && !/Mac|iP/.test(navigator.platform) ? { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1 }[e.code] : mod && e.shiftKey && !e.altKey ? { Period: 1, Comma: -1 }[e.code] : 0) as 0 | 1 | -1
   if (bump) { e.preventDefault(); sizer.nudge(bump); return }
@@ -710,6 +711,8 @@ function film(on: boolean, still: boolean) {
   if (!reel.el.isConnected) $('film').append(reel.el)
   if (still || calmly.matches) reel.stop(); else reel.play()
 }
+page1.addEventListener('scroll', () => $('app').classList.toggle('down', page1.scrollTop > 8), { passive: true })
+$('next').onclick = () => $('more').scrollIntoView({ behavior: calmly.matches ? 'auto' : 'smooth' }); $('again').onclick = () => $('first').click()
 $('try').onclick = $('film').onclick = async () => {
   if (!reel || busyText) return; const u = reel.photo; busyText = 'Getting the photo'; work(busyText); wake()
   try { const r = await fetch(u); if (!r.ok) throw Error(String(r.status)); const b = await r.blob(); busyText = ''; await openFile(b, 'sample photo.' + (/png|webp/.exec(b.type)?.[0] ?? 'jpg')) }

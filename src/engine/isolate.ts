@@ -108,6 +108,14 @@ export function isolate(I: Float32Array, w: number, h: number, q: Quad): Alone {
     }
   }
 
+  // A faint shadow can tie a letter to something outside the box. The strong ink alone tells them apart.
+  const apart = (piece: number[]): Set<number> | null => {
+    const lim = Math.max(thr * 1.6, mx * 0.4), core = new Set<number>(); let any = 0; for (const i of piece) if (D[i] > lim) { core.add(i); if (zone[i] === 2) any++ } if (any < H * 0.3) return null
+    const kept = new Set<number>(), go: number[] = [], part: number[] = []
+    for (const s of [...core]) { if (!core.has(s)) continue; go.push(s); core.delete(s); part.length = 0; let ins = 0, sum = 0; while (go.length) { const i = go.pop()!, x = i % w, y = i / w | 0; part.push(i); sum += D[i]; if (zone[i] === 2) ins += D[i]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && core.has(j)) { core.delete(j); go.push(j) } } } if (ins > sum * 0.8 && part.length > 3) for (const i of part) kept.add(i) }
+    if (!kept.size) return null; const mine = new Set(piece); let rim = [...kept]; for (let r = 0; r < 2; r++) { const next: number[] = []; for (const i of rim) for (const j of [i % w ? i - 1 : -1, i % w < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && mine.has(j) && !kept.has(j) && D[j] <= lim) { kept.add(j); next.push(j) } rim = next } return kept
+  }
+
   // Everything still standing is sorted piece by piece. A piece that is mostly outside the box is not ours.
   const seen = new Uint8Array(n), st: number[] = [], piece: number[] = []
   for (let s = 0; s < n; s++) {
@@ -116,7 +124,8 @@ export function isolate(I: Float32Array, w: number, h: number, q: Quad): Alone {
     while (st.length) { const i = st.pop()!, x = i % w, y = i / w | 0; piece.push(i); sum += D[i]; if (zone[i] === 2) ins += D[i]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (ink[j] && !seen[j]) { seen[j] = 1; st.push(j) } } }
     const ours = ins > sum * 0.5; if (ours && !piece.some(i => V(i) < -H * 0.42 || U(i) < -H * 0.42)) continue // tails may hang out of the box, as long as they end there
     const joined = ours && piece.some(i => !zone[i] && D[i] > mx * 0.5) // a letter touching the next line
-    for (const i of piece) if (!ours || (joined && (V(i) < -1 || U(i) < -1)) || (!zone[i] && (D[i] > mx * 0.5 || U(i) < -H * 0.45 || V(i) < -H * 0.45))) alien[i] = 1 // glows and shadows may stick out a bit
+    const kept = !ours ? apart(piece) : null // a letter in the shadow of something that is not ours
+    for (const i of piece) if (kept?.has(i)) continue; else if (!ours || (joined && (V(i) < -1 || U(i) < -1)) || (!zone[i] && (D[i] > mx * 0.5 || U(i) < -H * 0.45 || V(i) < -H * 0.45))) alien[i] = 1 // glows and shadows may stick out a bit
   }
   // If that would throw away letters, because scenery runs into them, the paper is not plain enough for this.
   let strong = 0, lost = 0; for (let i = 0; i < n; i++) if (zone[i] === 2 && !strip[i] && D[i] > mx * 0.6) { const y = -((i % w) + 0.5 - cx) * si + ((i / w | 0) + 0.5 - cy) * co; if (Math.abs(y) < H * 0.3) { strong++; if (alien[i]) lost++ } }

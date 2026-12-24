@@ -250,7 +250,7 @@ function copied(I: Float32Array, hole: Uint8Array, w: number, h: number, words: 
   const box = new Uint8Array(W * H); for (const q of words) shade(box, W, H, q.map(p => ({ x: p.x * k, y: p.y * k })) as Quad)
   const both = dilate(box, W, H, 1).map((v, i) => v || b[i] ? 1 : 0), bare = harmonicFill(a, both as Uint8Array, W, H), off = (i: number) => Math.abs(a[i * 3] - bare[i * 3]) + Math.abs(a[i * 3 + 1] - bare[i * 3 + 1]) + Math.abs(a[i * 3 + 2] - bare[i * 3 + 2])
   const ink = new Uint8Array(W * H); for (let i = 0; i < ink.length; i++) if (box[i] && !b[i] && off(i) > 33) ink[i] = 1
-  const g = dilate(ink, W, H, 2), gone = b.map((v, i) => v || g[i] ? 1 : 0) as Uint8Array, clean = harmonicFill(a, gone, W, H), f = patchFill(clean, b, W, H)
+  const g = dilate(ink, W, H, 2), gone = b.map((v, i) => v || g[i] ? 1 : 0) as Uint8Array, clean = harmonicFill(a, gone, W, H), f = patchFill(clean, b, W, H, false)
   // How far the patches are off at the rim, spread smoothly over the whole hole.
   const R = 4, inn = dilate(b.map(v => v ? 0 : 1) as Uint8Array, W, H, R), rim = new Float32Array(W * H * 3), open = new Uint8Array(W * H).fill(1)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!b[i]) { open[i] = 0; continue } if (!inn[i]) continue

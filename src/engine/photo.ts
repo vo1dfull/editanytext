@@ -9,8 +9,11 @@ import { blur } from './raster'
 export function isPhoto(p: { w: number; h: number; data: Uint8ClampedArray; jpegQ: number }, q: Quad): boolean {
   const H = Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y), xs = q.map(a => a.x), ys = q.map(a => a.y), box = (m: number) => [Math.max(1, Math.floor(Math.min(...xs) - m)), Math.max(1, Math.floor(Math.min(...ys) - m)), Math.min(p.w - 2, Math.ceil(Math.max(...xs) + m)), Math.min(p.h - 2, Math.ceil(Math.max(...ys) + m))], d = p.data; let same = 0
   const Y = (i: number) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11
-  { const [x0, y0, x1, y1] = box(H * 2.2), W = x1 - x0, n = W * (y1 - y0), st = Math.max(1, Math.floor(n / 4000)); if (W < 12 || n < 200) return false; let k = 0
-    for (let i = 0; i < n; i += st) { const x = x0 + i % W, y = y0 + (i / W | 0); if (x + 9 > p.w) continue; const o = (y * p.w + x) * 4; k++; let e = true; for (let t = 4; t < 36 && e; t += 4) e = d[o + t] === d[o] && d[o + t + 1] === d[o + 1] && d[o + t + 2] === d[o + 2]; if (e) same++ } same /= Math.max(1, k); if (same > 0.12) return false }
+  // How much of a part is perfectly flat, the way screens are, and how much of that is plain white: a window or a lamp too bright for the camera.
+  const within = (x: number, y: number) => q.every((a, i) => { const b = q[(i + 1) % 4]; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0 })
+  const flat = (m: number) => { const [x0, y0, x1, y1] = box(m), W = x1 - x0, n = W * (y1 - y0), st = Math.max(1, Math.floor(n / 4000)); if (W < 12 || n < 200) return null; let k = 0, all = 0, white = 0
+    for (let i = 0; i < n; i += st) { const x = x0 + i % W, y = y0 + (i / W | 0); if (x + 9 > p.w || !m && !(within(x, y) && within(x + 8, y))) continue; const o = (y * p.w + x) * 4; k++; let e = true; for (let t = 4; t < 36 && e; t += 4) e = d[o + t] === d[o] && d[o + t + 1] === d[o + 1] && d[o + t + 2] === d[o + 2]; if (e) { all++; if (d[o] > 253 && d[o + 1] > 253 && d[o + 2] > 253) white++ } } k = Math.max(1, k); return { all: all / k, white: white / k } }
+  { const f = flat(H * 2.2); if (!f) return false; same = f.all; if (same > 0.12) { const own = p.jpegQ > 0 && same - f.white < 0.03 ? flat(0) : null; if (!own || own.all > 0.003) return false; same = f.all - f.white } }
   const [x0, y0, x1, y1] = box(0), v: number[] = [], s: number[] = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * p.w + x) * 4, a = Y(o); v.push(a); s.push(Math.max(Math.abs(Y(o + 4) - a), Math.abs(Y(o + p.w * 4) - a))) }
   if (v.length < 60) return false; v.sort((a, b) => a - b); s.sort((a, b) => a - b); const crisp = s[Math.floor(s.length * 0.99)] / Math.max(8, v[Math.floor(v.length * 0.98)] - v[Math.floor(v.length * 0.02)]), an = Math.abs(Math.atan2(q[1].y - q[0].y, q[1].x - q[0].x))
   // Phones sharpen a lot. Then size, lean and the kind of file have to tell: large screen letters are perfectly crisp, screens are level, and photos come as JPEG.
@@ -27,7 +30,7 @@ function darkInk(Y: Float32Array, on: Uint8Array) {
 
 export interface Lit { P: Float32Array; N: Float32Array; ref: RGB; noise: number; dark: boolean; ink: Uint8Array; tone: number }
 /** Works out what the bare paper looks like everywhere, and what the picture would be if the light were even. */
-export function light(I: Float32Array, w: number, h: number, H: number, near: Uint8Array, known?: boolean): Lit {
+export function light(I: Float32Array, w: number, h: number, H: number, near: Uint8Array, known?: boolean, rough = false): Lit {
   const n = w * h, Y = new Float32Array(n); for (let i = 0; i < n; i++) Y[i] = I[i * 3] * 0.3 + I[i * 3 + 1] * 0.59 + I[i * 3 + 2] * 0.11
   const dark = known ?? darkInk(Y, near), S = blur(Y.slice(), w, h, Math.max(0.6, H * 0.02))
   // Paper is the common tone among the brightest (or darkest) part of every neighbourhood.
@@ -41,13 +44,13 @@ export function light(I: Float32Array, w: number, h: number, H: number, near: Ui
   }
   const at = (x: number, y: number) => { const fx = Math.max(0, Math.min(gw - 1.001, x / c - 0.5)), fy = Math.max(0, Math.min(gh - 1.001, y / c - 0.5)), a = fx | 0, b = fy | 0, u = fx - a, v = fy - b, a1 = Math.min(gw - 1, a + 1), b1 = Math.min(gh - 1, b + 1); return (G[b * gw + a] * (1 - u) + G[b * gw + a1] * u) * (1 - v) + (G[b1 * gw + a] * (1 - u) + G[b1 * gw + a1] * u) * v }
   const D = new Float32Array(n); let far = 0; { const v: number[] = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; D[i] = (at(x, y) - S[i]) * (dark ? 1 : -1); if (near[i]) v.push(D[i]) } v.sort((a, b) => a - b); far = v[Math.floor(v.length * 0.97)] ?? 0 }
-  let ink = new Uint8Array(n); for (let i = 0; i < n; i++) if (D[i] > far * 0.14 || D[i] < -far * 0.35) ink[i] = 1
+  let ink = new Uint8Array(n); for (let i = 0; i < n; i++) if (D[i] > far * (rough ? 0.35 : 0.14) || D[i] < -far * (rough ? 0.6 : 0.35)) ink[i] = 1
   const r = Math.max(1, Math.round(H * 0.05)), z = Math.max(1, Math.min(8, Math.floor(H * 0.09))); let P: Float32Array = new Float32Array(0)
   for (let go = 0; go < 2; go++) {
     P = paper(I, dilate(ink, w, h, r) as Uint8Array, w, h, z, Math.max(1.5, H * 0.13))
     if (go) break
     // Look again against the better paper, now that faint edges can be told from light.
-    ink = new Uint8Array(n); const T = blur(Y.slice(), w, h, 0.7); for (let i = 0; i < n; i++) { const p = P[i * 3] * 0.3 + P[i * 3 + 1] * 0.59 + P[i * 3 + 2] * 0.11; if (Math.abs(p - T[i]) > Math.max(3, far * 0.08)) ink[i] = 1 }
+    ink = new Uint8Array(n); const T = blur(Y.slice(), w, h, rough ? Math.max(0.7, H * 0.02) : 0.7); for (let i = 0; i < n; i++) { const p = P[i * 3] * 0.3 + P[i * 3 + 1] * 0.59 + P[i * 3 + 2] * 0.11; if (Math.abs(p - T[i]) > Math.max(3, far * (rough ? 0.3 : 0.08))) ink[i] = 1 }
     ink = tidy(ink, w, h)
   }
   const ref: number[] = [0, 0, 0]; let k = 0; for (let i = 0; i < n; i++) if (near[i]) { k++; for (let q = 0; q < 3; q++) ref[q] += P[i * 3 + q] } for (let q = 0; q < 3; q++) ref[q] = Math.max(4, ref[q] / Math.max(1, k))

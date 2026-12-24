@@ -1,4 +1,8 @@
 {
+  "redirects": [
+    { "source": "/(.*)", "has": [{ "type": "host", "value": "www.editanytext.in" }], "destination": "https://editanytext.in/$1", "permanent": true },
+    { "source": "/(.*)", "has": [{ "type": "host", "value": "editanytext.vercel.app" }], "destination": "https://editanytext.in/$1", "permanent": true }
+  ],
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },

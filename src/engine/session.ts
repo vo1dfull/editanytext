@@ -86,9 +86,9 @@ export class Session {
       const end = performance.now() + halt.total, left = (part = 1) => { const ms = Math.max(600, (end - performance.now()) * part); halt.at = performance.now() + ms; return ms }, spent = () => end - performance.now() < 500, room = (r: Rect): Quad => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }]
       let weak: Shot | null = null, some: Shot | null = null // the first is not a sure thing, the second only better than nothing
       const x = over(this.page, this.quad); if (x) { const s = new Shot(x.page, x.q, this.text, this.book, x.r, { page: this.page, edge: x.edge, frame: x.frame }); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left(0.65)) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && s.main.match > 0.6) { this.shot = s; this.room = room(x.edge); return this.main = s.main } if (ok) some = s }
-      for (const on of b ? [b, null] : [null]) { if (some && spent()) break; const s = new Shot(this.page, on?.q ?? this.quad, this.text, this.book, on?.r); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left(on ? 0.65 : 1)) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && !on && s.main.match < 0.4) { weak = s; continue } if (ok && (!on || s.raw > 0.3)) { this.shot = s; if (on?.sure) this.room = room(on.r); return this.main = s.main } if (ok) some = s }
+      for (const on of b ? [b, null] : [null]) { if (some && spent()) break; const s = new Shot(this.page, on?.q ?? this.quad, this.text, this.book, on?.r); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left(on ? 0.65 : 1)) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && !on && s.main.match < (s.rough ? 0.65 : 0.4)) { weak = s; continue } if (ok && (!on || s.raw > 0.3 && !(s.rough && s.main.match < 0.65))) { this.shot = s; if (on?.sure) this.room = room(on.r); return this.main = s.main } if (ok) some = s }
       // White letters on a leaning coloured strip: what is around the strip is in the way.
-      const z = (weak || some) && spent() ? null : strip(this.page, this.quad); if (z) { const s = new Shot(z.page, this.quad, this.text, this.book, null, { page: this.page, out: z.out }); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left()) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && s.main.match > 0.45) { this.shot = s; return this.main = s.main } }
+      const z = (weak || some) && spent() ? null : strip(this.page, this.quad); if (z) { const s = new Shot(z.page, this.quad, this.text, this.book, null, { page: this.page, out: z.out }); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left()) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && s.main.match > (s.rough ? 0.65 : 0.45)) { this.shot = s; return this.main = s.main } }
       if (weak) { // not sure of it: see if the way screenshots are matched does better
         const w: Shot = weak; let m: FitResult | null = null; if (!spent()) try { m = await this.plain(prefer, tick, tell, left()) } catch (e) { if ((e as Error).message !== 'unreadable') throw e }
         if (m && m.match > w.main.match + 0.1) return m; this.shot = w; return this.main = w.main
@@ -125,6 +125,8 @@ export class Session {
     return this.settle(base.res, base.region, base.ink, lq)
   }
   private settle(res: FitResult, region: Region, ink: Uint8Array, lq: Quad) {
+    // Letters nobody recognised are not blurry, they are just not found. A big smudge would only make it worse.
+    const g = res.style.geom; if (res.match < 0.55 && g.sigma > g.size * 0.05) res.style = { ...res.style, geom: { ...g, sigma: g.size * 0.02 } }
     this.region = region; this.main = res; this.fits.set('', res); this.fits.set(res.style.face.key, res)
     this.separate(ink, lq)
     return res

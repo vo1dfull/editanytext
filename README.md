@@ -2,7 +2,7 @@
 
 Change the words in any photo or PDF. Tap a word, type something else, and the new word gets the same font, size, colour, thickness and blur as the old one.
 
-Try it: https://editanytext.vercel.app
+Try it: https://editanytext.in
 
 Everything runs in your browser. Your files are never uploaded.
 
@@ -26,7 +26,7 @@ Then open http://localhost:5199. `npm run build` makes the finished site in `dis
 
 ## What it can't do well yet
 
-Handwriting, some lines that mix bold and normal text, and strong glare. If you find a photo it gets wrong, open an issue, but only share photos that are fine to be public.
+Handwriting, text that curves, fonts it doesn't have, some lines that mix bold and normal text, and strong glare. If you find a photo it gets wrong, open an issue, but only share photos that are fine to be public.
 
 ## Licence
 

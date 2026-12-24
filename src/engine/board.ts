@@ -4,7 +4,9 @@ import type { Page, Rect } from './session'
 /** Words on a sign or a label: the plain board they stand on, when something else begins close by. What is around the board
  *  (a frame, leaves, a street) says nothing about the words, and only confuses the search. Null on an ordinary page. */
 export interface Board { r: Rect; q: Quad; sure: boolean } // sure: all four edges were seen
-export function board(p: Page, q: Quad): Board | null { const l = loose(p, q); if (l) return { ...l, sure: true }; const c = close(p, q); return c && { r: c.r, q, sure: c.sure } }
+export function board(p: Page, q: Quad): Board | null { const l = loose(p, q); if (l) return { ...l, sure: true }; const c = close(p, q); if (!c || tight(c.r, q)) return null; return { r: c.r, q, sure: c.sure } }
+/** Small print between two lines of a table is not a sign: a sign has some room above and below its words. */
+const tight = (r: Rect, q: Quad) => { const t = Math.min(q[0].y, q[1].y), b = Math.max(q[2].y, q[3].y), H = b - t; return H < 60 && Math.min(t - r.y, r.y + r.h - b) < H * 0.12 }
 
 /** Words on a narrow coloured strip that may lean, with something else close above or below. Gives back the page as if the strip went on in every direction. */
 export function strip(p: Page, q: Quad): { page: Page; out: (x: number, y: number) => boolean } | null {

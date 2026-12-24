@@ -37,6 +37,11 @@ const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1] ?? 0
 const SCALE = [[0, 0], [0.8, 0.3], [0.9, 0.6], [0.95, 0.8], [0.98, 0.9], [0.993, 0.965], [1, 1]]
 const along1 = (v: number[], u: number) => { const t = Math.max(0, Math.min(v.length - 1, u * (v.length - 1))), i = Math.min(v.length - 2, Math.floor(t)); return v[i] + (v[i + 1] - v[i]) * (t - i) }
 const verdict = (v: number) => { for (let i = 1; i < SCALE.length; i++) if (v <= SCALE[i][0]) { const [a, p] = SCALE[i - 1], [b, q] = SCALE[i]; return p + (q - p) * Math.max(0, v - a) / (b - a) } return 1 }
+/** Ink that goes on in a straight line for longer than any letter does. */
+function runs(ink: Uint8Array, w: number, h: number, across: number, down: number): Uint8Array {
+  const o = new Uint8Array(w * h), go = (n: number, m: number, at: (a: number, b: number) => number, min: number) => { for (let b = 0; b < m; b++) for (let a = 0, s = -1; a <= n; a++) { const on = a < n && ink[at(a, b)]; if (on) { if (s < 0) s = a } else if (s >= 0) { if (a - s >= min) for (let k = s; k < a; k++) o[at(k, b)] = 1; s = -1 } } }
+  go(w, h, (a, b) => b * w + a, across); go(h, w, (a, b) => a * w + b, down); return o
+}
 /** Text on a photographed page. The ink is matched on evenly lit paper, and drawn back under the real light, on the real curve of the page. */
 export class Shot {
   main!: FitResult
@@ -59,6 +64,7 @@ export class Shot {
   private like = -1 // how much the found letters look like the real ones, 0..1
   private odd: Map<number, Odd> | null = null // words in another cut of the font
   private fade: number[] | null = null // how strong the ink is along the line, where light falls on it unevenly
+  rough = false // the paper was too busy for the usual look
   private behind: Float32Array | null = null // what the words hide where they run over the edge of a sign
   private kn = 1 // how much of the grain is left inside the ink
   private fits = new Map<string, FitResult>()
@@ -75,7 +81,12 @@ export class Shot {
     if (this.board) { const a = this.rect, b = this.board, x = Math.max(a.x, b.x), y = Math.max(a.y, b.y); this.rect = { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y } }
     const { w, h } = this.rect; p0.x -= this.rect.x; p0.y -= this.rect.y
     const near = new Uint8Array(w * h); let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = toLine(p0, x + 0.5, y + 0.5); if (t.u > -H * 0.15 && t.u < p0.L + H * 0.15 && Math.abs(t.v) < H * 0.62) { near[y * w + x] = 1; n++ } }
-    const I = crop3(this.page, this.rect), lit = light(I, w, h, H, near); let full = 0; for (let i = 0; i < near.length; i++) if (near[i] && lit.ink[i]) full++
+    const I = crop3(this.page, this.rect), count = (a: Uint8Array) => { let k = 0; for (let i = 0; i < near.length; i++) if (near[i] && a[i]) k++; return k }; let lit = light(I, w, h, H, near), full = count(lit.ink)
+    // On wood or old paper the grain alone looks like ink. Then only what stands out from it counts.
+    if (full / n > 0.75 && lit.tone >= 9) {
+      const was = lit.dark, look = (dark: boolean, rough: boolean) => { const l = light(I, w, h, H, near, dark, rough), k = count(l.ink); if (l.tone >= 9 && k < full) { lit = l; full = k } }; look(was, true); this.rough = true
+      if (full / n > 0.6) { look(!was, false); look(!was, true) } // a bright window around a dark sign makes it look like paper
+    }
     if (full / n > 0.75 || lit.tone < 9) { T['no: ' + (lit.tone < 9 ? 'faint' : 'full')] = 1; return false }
     this.lit = lit; report?.(0.04, 'look'); await tick?.('look')
 
@@ -86,7 +97,7 @@ export class Shot {
     for (let i = 0; i < W * Z; i++) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(S[i * 3 + c] - lit.ref[c])); const t = Math.max(0, Math.min(1, (d - 1.2 * quiet) / (2.6 * quiet + 1))); for (let c = 0; c < 3; c++) S[i * 3 + c] = lit.ref[c] + (S[i * 3 + c] - lit.ref[c]) * t; A[i] = d * t > lit.tone * 0.15 ? Math.min(1, d / lit.tone) : 0 }
     const run = follow(A, W, Z, small); this.path = { ...run, x: run.x / k, y: run.y / k, L: run.L / k, H: run.H / k, b: run.b * k, t: run.t * k }
     const f = straight(S, W, Z, run, Math.ceil(Math.max(12, run.H * 0.9))); this.pad = f.pad; this.mid = f.mid
-    const al = isolate(f.J, f.w, f.h, f.quad), back = al.back ?? Float32Array.from(f.J, (_, i) => lit.ref[i % 3]); this.flat = { J: al.J, w: f.w, h: f.h, quad: f.quad, back }; 
+    const al = isolate(f.J, f.w, f.h, f.quad), back = al.back ?? Float32Array.from(f.J, (_, i) => lit.ref[i % 3]); this.flat = { J: al.J, w: f.w, h: f.h, quad: f.quad, back };
     // On busy paper nobody has looked yet at what belongs to the lines around this one.
     if (!al.back) { const m = inkMap({ J: f.J, w: f.w, h: f.h, quad: f.quad, ref: lit.ref, noise: ns }, true); if (m) al.alien = strangers(m, f.w, f.h, f.quad) }
     lap('light'); const hit = await this.search({ prefer, tick, tell: (p, s) => report?.(0.05 + p * 0.62, s) }); if (!hit?.cands.length) return false; lap('search')
@@ -184,13 +195,20 @@ export class Shot {
     const a = lifted(soften(coverage(c.face, l, g, w, h, { draft: true }), 1, Math.max(0.6, g.sigma), 0), w * h), co = Math.cos(g.angle), si = Math.sin(g.angle), far = (i: number) => { const q = along(g, unitX(l, g, i)); return (q.x - g.x) * co + (q.y - g.y) * si }
     const from: number[] = [], ends: number[] = [], us = l.units; us.forEach((u, i) => { if (u === ' ') return; if (!i || us[i - 1] === ' ') from.push(i); if (i === us.length - 1 || us[i + 1] === ' ') ends.push(i) }); if (!from.length) return null
     const cut = from.map((f, k) => k ? (far(ends[k - 1] + 1) + far(f)) / 2 : -1e9), px: number[][] = from.map(() => []); for (let i = 0; i < a.length; i++) if (a[i] > 0.08) { const u = (i % w + 0.5 - g.x) * co + ((i / w | 0) + 0.5 - g.y) * si; let k = cut.length - 1; while (k > 0 && u < cut[k]) k--; px[k].push(i) }
-    const M = g.size * 0.45, move = px.map(q => {
-      if (q.length < 6) return NaN; const st = Math.max(1, q.length / 1500 | 0); let own = 0; for (let n = 0; n < q.length; n += st) own += a[q[n]] ** 2
-      const at = (d: number) => { let s = 0; for (let n = 0; n < q.length; n += st) { const i = q[n], X = i % w + d * co, Y = (i / w | 0) + d * si, x = Math.floor(X), y = Math.floor(Y), p = X - x, r = Y - y; if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) continue; const j = y * w + x; s += a[i] * ((D[j] * (1 - p) + D[j + 1] * p) * (1 - r) + (D[j + w] * (1 - p) + D[j + w + 1] * p) * r) } return s / own * (1 - 0.15 * (d / M) ** 2) }
-      let b = 0, bs = at(0); for (let d = -M; d <= M; d += 0.75) { const s = at(d); if (s > bs) { bs = s; b = d } } for (const e of [0.4, 0.2, 0.1]) for (const d of [b - e, b + e]) { const s = at(d); if (s > bs) { bs = s; b = d } } return bs < 0.5 ? NaN : b
+    // All words at once: every one covers as much ink as it can, none runs into the next, and a gap only changes for a reason.
+    const M = Math.min(g.size * 0.9, 90), st1 = Math.max(0.5, M / 45), N = Math.round(M / st1), n = 2 * N + 1, inside = (i: number) => (i % w + 0.5 - g.x) * co + ((i / w | 0) + 0.5 - g.y) * si
+    const S = px.map(q => {
+      const st = Math.max(1, q.length / 1200 | 0), v = new Float64Array(n); let own = 0; for (let z = 0; z < q.length; z += st) own += a[q[z]] ** 2
+      const at = (d: number) => { let t = 0; for (let z = 0; z < q.length; z += st) { const i = q[z], X = i % w + d * co, Y = (i / w | 0) + d * si, x = Math.floor(X), y = Math.floor(Y), p = X - x, r = Y - y; if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) continue; const j = y * w + x; t += a[i] * ((D[j] * (1 - p) + D[j + 1] * p) * (1 - r) + (D[j + w] * (1 - p) + D[j + w + 1] * p) * r) } return t * st }
+      let lo = 1e9, hi = -1e9; for (const i of q) if (a[i] > 0.3) { const u = inside(i); if (u < lo) lo = u; if (u > hi) hi = u } for (let d = 0; d < n; d++) v[d] = at((d - N) * st1); return { v, at, own: own * st, lo, hi }
     })
-    if (move.every(isNaN)) return null; for (let k = 1; k < move.length; k++) if (isNaN(move[k])) move[k] = move[k - 1]; for (let k = move.length - 2; k >= 0; k--) if (isNaN(move[k])) move[k] = move[k + 1]
-    if (Math.max(...move.map(Math.abs)) < Math.max(0.3, g.size * 0.012)) return null; const wide: number[] = []; from.forEach((f, k) => { if (!k) return; const s = l.spaces[f] - 1; while (wide.length <= s) wide.push(g.wide?.[wide.length] ?? 0); wide[s] += (move[k] - move[k - 1]) / g.size / g.sx }); if (wide.some(v => v < -0.15)) return null // words that run into each other were put on the wrong ink
+    if (S.some(q => !(q.hi > q.lo))) return null
+    const K = g.size * 0.3, from1: Int32Array[] = []; let C = S[0].v.map((v, d) => v - S[0].own * 0.02 * ((d - N) * st1 / K) ** 2)
+    for (let k = 1; k < S.length; k++) { const room = S[k].lo - S[k - 1].hi, need = Math.min(room, g.size * 0.07), T = new Float64Array(n).fill(-1e18), f = new Int32Array(n), own = Math.min(S[k].own, S[k - 1].own) * 0.05
+      for (let d = 0; d < n; d++) for (let e = 0; e < n; e++) { const z = (d - e) * st1; if (room + z < need) break; const t = C[e] - own * (z / K) ** 2; if (t > T[d]) { T[d] = t; f[d] = e } } for (let d = 0; d < n; d++) T[d] += S[k].v[d]; from1.push(f); C = T }
+    let d = 0; for (let e = 1; e < n; e++) if (C[e] > C[d]) d = e; const pick = [d]; for (let k = S.length - 1; k > 0; k--) pick.unshift(d = from1[k - 1][d])
+    const move = pick.map((d, k) => { let b = (d - N) * st1, bs = S[k].at(b); for (const e of [st1 / 2, st1 / 4, st1 / 8]) for (const t of [b - e, b + e]) { const v = S[k].at(t); if (v > bs) { bs = v; b = t } } return b })
+    if (Math.max(...move.map(Math.abs)) < Math.max(0.3, g.size * 0.012)) return null; const wide: number[] = []; from.forEach((f, k) => { if (!k) return; const s = l.spaces[f] - 1; while (wide.length <= s) wide.push(g.wide?.[wide.length] ?? 0); wide[s] += (move[k] - move[k - 1]) / g.size / g.sx });
     return { ...c, E: Infinity, ev: undefined, g: { ...g, x: g.x + move[0] * co, y: g.y + move[0] * si, ...(wide.length ? { wide } : {}) } }
   }
   /** The most blur there can be, from how steep the edges of the ink are. Any font aside. */
@@ -253,18 +271,20 @@ export class Shot {
   }
 
   /** Old ink doesn't stop where the box was drawn: letters that are mostly inside it go as a whole. */
-  private whole(own: Uint8Array): Uint8Array {
-    const { w, h } = this.rect, { ink } = this.lit, H = this.path.H, L = this.path.L, seen = new Uint8Array(w * h), out = new Uint8Array(w * h), q: number[] = []
+  private whole(own: Uint8Array): { mine: Uint8Array; keep: Uint8Array } {
+    const { w, h } = this.rect, { ink } = this.lit, H = this.path.H, L = this.path.L, seen = new Uint8Array(w * h), out = new Uint8Array(w * h), keep = new Uint8Array(w * h), q: number[] = [], rule = runs(ink, w, h, H * 2.5, H * 1.6)
     for (let s = 0; s < own.length; s++) {
-      if (!ink[s] || seen[s] || !own[s]) continue; q.length = 0; q.push(s); seen[s] = 1; let core = 0, odd = 0, lo = 1e9, hi = -1e9
+      if (!ink[s] || seen[s] || !own[s]) continue; q.length = 0; q.push(s); seen[s] = 1; let core = 0, odd = 0, lo = 1e9, hi = -1e9, rim = false
       for (let n = 0; n < q.length; n++) {
-        const i = q[n], x = i % w, y = (i / w) | 0, t = toLine(this.path, x + 0.5, y + 0.5); if (t.v < lo) lo = t.v; if (t.v > hi) hi = t.v
+        const i = q[n], x = i % w, y = (i / w) | 0, t = toLine(this.path, x + 0.5, y + 0.5); if (!x || !y || x === w - 1 || y === h - 1) rim = true; if (t.v < lo) lo = t.v; if (t.v > hi) hi = t.v
         if (Math.abs(t.v) < H * 0.5 && t.u > -H * 0.12 && t.u < L + H * 0.12) { core++; if (this.alien[i]) odd++ }
         for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (ink[j] && !seen[j]) { seen[j] = 1; q.push(j) } }
       }
-      if (core >= q.length * 0.5 && odd < core * 0.5 && hi - lo < H * 2.2) for (const i of q) out[i] = 1
+      // The lines of a table run on past the edge of the picture. Where a letter touches them, they stay.
+      if (rim) for (const i of q) if (rule[i]) { own[i] = 0; keep[i] = 1 }
+      if (core >= q.length * 0.5 && odd < core * 0.5 && hi - lo < H * 2.2) for (const i of q) if (!keep[i]) out[i] = 1
     }
-    return out
+    return { mine: out, keep }
   }
 
   /** Which pixels are old ink, where one letter ends and the next begins, and how grainy the ink is. */
@@ -272,8 +292,8 @@ export class Shot {
     const { w, h } = this.rect, s = this.main.style, g = s.geom, l = wider(layout(s.face, this.text), g.wide), { lit, I } = this.ground, a = this.ink(s, l, g, w, h, undefined, this.odd), H = this.path.H, near = dilate(Uint8Array.from(a, v => Math.abs(v) > 0.012 ? 1 : 0), w, h, Math.max(1, Math.round(H * 0.06))), own = new Uint8Array(w * h)
     const far = dilate(near, w, h, Math.round(H * 0.14) + 1)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (near[i]) own[i] = 1; else if (lit.ink[i]) { const t = toLine(this.path, x + 0.5, y + 0.5); if (Math.abs(t.v) < H * (far[i] ? 0.62 : 0.5) && t.u > -H * 0.12 && t.u < this.path.L + H * 0.12) own[i] = 1 } }
-    const mine = this.whole(own); for (let i = 0; i < own.length; i++) if (mine[i]) own[i] = 1
-    this.own = dilate(own, w, h, Math.max(2, Math.round(H * 0.015))) as Uint8Array; for (const u of this.rules) for (let i = 0; i < own.length; i++) if (u.mask[i]) this.own[i] = 1
+    const { mine, keep } = this.whole(own); for (let i = 0; i < own.length; i++) if (mine[i]) own[i] = 1
+    this.own = dilate(own, w, h, Math.max(2, Math.round(H * 0.015))) as Uint8Array; for (let i = 0; i < own.length; i++) if (keep[i]) this.own[i] = 0; for (const u of this.rules) for (let i = 0; i < own.length; i++) if (u.mask[i]) this.own[i] = 1
     if (this.over?.edge) { // past the edge only the letters go, and what they hid is made up from what is around them
       const e = this.over.edge, out = new Uint8Array(w * h), wide = dilate(near, w, h, 2); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, X = x + this.rect.x, Y = y + this.rect.y; if (X >= e.x && Y >= e.y && X < e.x + e.w && Y < e.y + e.h) continue; this.own[i] = out[i] = wide[i]; mine[i] = 1 }
       const pg = this.over.page, B = this.behind = crop3(pg, this.rect), g = Math.round(H), f = this.over.frame!, ex = e.x + e.w, ey = e.y + e.h, rx = this.rect.x, ry = this.rect.y
@@ -323,14 +343,18 @@ export class Shot {
     const W = c.face.weight, it = c.face.italic, fam = [...this.book.family(c.face), ...this.book.twins(c.face).flatMap(f => this.book.family(f))], near = (wt: number, it: boolean) => fam.filter(f => f.italic === it).sort((a, b) => Math.abs(a.weight - wt) - Math.abs(b.weight - wt))[0]
     // Heavier words get the heavier cuts, lighter ones the lighter.
     const more = mid(odd.map(k => all[k].more)) > mm, tries = [...new Set([...(more ? [W + 200, W + 300, Math.max(700, W + 100)] : [W - 200, W - 300, Math.min(400, W - 100)]).map(v => near(v, it)), near(W, !it), near(more ? 700 : 400, !it)])].filter(f => !!f && f !== c.face && (f.italic !== it || (more ? f.weight > W : f.weight < W))).slice(0, 4); tries.unshift(c.face) // or the same cut, only thicker or thinner
+    const heavy = (f: Face, k: number) => f === c.face || f.italic !== it || (all[k].more - mm) * (more ? 1 : -1) > 0.06
     const lay = (f: Face, k: number) => { // this word alone, in that cut
       const q = ws[k], x = unitX(l, g, q.i), m0 = layout(c.face, q.text), m = layout(f, q.text), wide = (z: Layout) => z.width * g.size * g.sx / z.em, s = along(g, x + (wide(m0) - wide(m)) / 2), g0: Geom = { ...g, x: s.x, y: s.y, angle: s.a, wide: undefined, gap: 0, taper: 0, size: g.size * s.k, fat: f === c.face ? g.fat : 0 }
-      const t = refine({ ...R, roi: Int32Array.from(px[k]), draft: true }, q.text, { ...c, face: f, g: g0, E: Infinity, ev: undefined }, ['x', 'y', 'sx', ...(q.n > 2 ? ['track' as P] : []), 'fat'], 4, { sx: [g.sx, 0.03], track: [g.track, g.size * 0.02], fat: [0, 0.01], y: [g0.y, g.size * 0.015] }), e = see(draw(f, m, t.g), px[k])
+      const fit = (fat: boolean) => refine({ ...R, roi: Int32Array.from(px[k]), draft: true }, q.text, { ...c, face: f, g: g0, E: Infinity, ev: undefined }, ['x', 'y', 'sx', ...(q.n > 2 ? ['track' as P] : []), ...(fat ? ['fat' as P] : [])], 4, { sx: [g.sx, 0.03], track: [g.track, g.size * 0.02], fat: [g0.fat ?? 0, 0.01], y: [g0.y, g.size * 0.015] })
+      // A word only gets thicker or thinner than the rest if there is more or less ink in it.
+      let t = fit(true); if (f === c.face) { const d = (t.g.fat ?? 0) - (g0.fat ?? 0); if (Math.abs(d) > 0.003 && d * (all[k].more - mm) < Math.abs(d) * 0.03) t = fit(false) }
+      const e = see(draw(f, m, t.g), px[k])
       return { like: e.like - 0.15 * Math.max(0, Math.abs(t.g.fat ?? 0) - 0.008), g: t.g, x }
     }
-    const sum = new Map<Face, number>(); for (const k of odd.slice(0, 4)) for (const f of tries) { if (timeUp()) return; try { await this.book.ensure(f) } catch { continue } sum.set(f, (sum.get(f) ?? 0) + Math.max(-0.01, lay(f, k).like - all[k].like) + (f === c.face ? 0.003 : 0)) }
+    const sum = new Map<Face, number>(); for (const k of odd.slice(0, 4)) for (const f of tries) { if (timeUp()) return; if (!heavy(f, k)) continue; try { await this.book.ensure(f) } catch { continue } sum.set(f, (sum.get(f) ?? 0) + Math.max(-0.01, lay(f, k).like - all[k].like) + (f === c.face ? 0.003 : 0)) }
     const best = [...sum].sort((a, b) => b[1] - a[1])[0]; if (!best || best[1] < 0.012) return; const f: Face = best[0], found = new Map<number, Odd>()
-    for (const k of odd) { if (timeUp()) break; const t = lay(f, k); if (t.like < all[k].like + 0.008 || t.like < ml - 0.03 || Math.abs(t.g.sx / g.sx - 1) > 0.12) continue; const q = along(g, t.x), a = q.a, dx = t.g.x - q.x, dy = t.g.y - q.y; found.set(ws[k].k, { face: f, du: (dx * Math.cos(a) + dy * Math.sin(a)) / g.size, dv: (dy * Math.cos(a) - dx * Math.sin(a)) / g.size, sx: t.g.sx, skew: t.g.skew, track: t.g.track / t.g.size, fat: t.g.fat ?? 0 }) }
+    for (const k of odd) { if (timeUp()) break; const F = heavy(f, k) ? f : c.face, t = lay(F, k); if (t.like < all[k].like + 0.008 || t.like < ml - 0.03 || Math.abs(t.g.sx / g.sx - 1) > 0.12) continue; const q = along(g, t.x), a = q.a, dx = t.g.x - q.x, dy = t.g.y - q.y; found.set(ws[k].k, { face: F, du: (dx * Math.cos(a) + dy * Math.sin(a)) / g.size, dv: (dy * Math.cos(a) - dx * Math.sin(a)) / g.size, sx: t.g.sx, skew: t.g.skew, track: t.g.track / t.g.size, fat: t.g.fat ?? 0 }) }
     if (found.size) this.odd = found; T.odd = -found.size
   }
   private lean() { const s = this.main.style; return s.geom.skew + (s.face.italic ? 0.2 : 0) }
@@ -416,5 +440,6 @@ export class Shot {
 /** One pixel of ink on paper under the light that falls there. The grain stays, only weaker where the ink is. */
 export function stain(out: Float32Array, j: number, a: number, P: Float32Array, t: number, fill: ArrayLike<number>, ref: ArrayLike<number>, kn: number) {
   const m = Math.max(0.35, Math.min(1.7, (P[t * 3] + P[t * 3 + 1] + P[t * 3 + 2]) / (ref[0] + ref[1] + ref[2]))) // light is about the same for all three colours; anything else is another surface
-  for (let c = 0; c < 3; c++) { const p = P[t * 3 + c], b = out[j * 3 + c], f = fill[c] * Math.max(m * 0.78, Math.min(m * 1.28, p / ref[c])); out[j * 3 + c] = kn < 0 ? b * (1 - a) + a * f : p + (f - p) * a + (b - p) * (1 - a + a * kn) }
+  const sure = Math.max(0, Math.min(1, (ref[0] + ref[1] + ref[2] - 90) / 240)) // on nearly black paper the colour of the light can't be told
+  for (let c = 0; c < 3; c++) { const p = P[t * 3 + c], b = out[j * 3 + c], f = fill[c] * Math.max(m * (1 - 0.22 * sure), Math.min(m * (1 + 0.28 * sure), p / ref[c])); out[j * 3 + c] = kn < 0 ? b * (1 - a) + a * f : p + (f - p) * a + (b - p) * (1 - a + a * kn) }
 }

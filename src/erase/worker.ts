@@ -19,12 +19,18 @@ const load = () => ready ??= (async () => {
   if (!gpu && (phone || safari || !self.crossOriginIsolated || cores < 6)) return false // it would take minutes
   ort.env.wasm.numThreads = gpu || safari || !self.crossOriginIsolated ? 1 : Math.min(8, cores - 2)
   let got = 0, told = 0
-  const get = async (url: string) => {
+  // Kept on the device after the first time, because browsers soon throw files this big out of their own cache.
+  const shelf = await self.caches?.open('eraser').catch(() => null), get = async (url: string) => {
+    const old = await shelf?.match(url).catch(() => null); if (old) { const o = new Uint8Array(await old.arrayBuffer()); got += o.length; self.postMessage({ part: Math.min(0.96, got / (MODEL + WASM)) }); return o }
     const r = await fetch(url); if (!r.ok || !r.body) throw new Error('Could not load the eraser'); const parts: Uint8Array[] = [], from = r.body.getReader(); let len = 0
     for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); len += value.length; got += value.length; const now = performance.now(); if (now - told > 120) { told = now; self.postMessage({ part: Math.min(0.96, got / (MODEL + WASM)) }) } }
-    const o = new Uint8Array(len); let at = 0; for (const p of parts) { o.set(p, at); at += p.length } return o
+    const o = new Uint8Array(len); let at = 0; for (const p of parts) { o.set(p, at); at += p.length }
+    if (o.length > 5e6) void shelf?.put(url, new Response(new Blob([o as BlobPart]))).catch(() => {}) // no room is fine too
+    return o
   }
-  const [m, w] = await Promise.all([get(root + 'models/eraser.onnx'), get(new URL(wasmUrl, self.location.href).href)]); ort.env.wasm.wasmBinary = w.buffer as ArrayBuffer
+  const want = [new URL(root + 'models/eraser.onnx?v=' + MODEL, self.location.href).href, new URL(wasmUrl, self.location.href).href], [m, w] = await Promise.all(want.map(get));
+  void shelf?.keys().then(ks => ks.forEach(k => { if (!want.includes(k.url)) void shelf.delete(k) })).catch(() => {})
+  ort.env.wasm.wasmBinary = w.buffer as ArrayBuffer
   // The weights are stored small. The chip unpacks them as it goes, which costs no time and keeps 600 MB of memory free. A processor is faster when they are unpacked once, at the start.
   const o = (ep: string): ort.InferenceSession.SessionOptions => ({ executionProviders: [ep], graphOptimizationLevel: ep === 'webgpu' ? 'disabled' : 'all', extra: { session: { disable_quant_qdq: '1' } } })
   net = await ort.InferenceSession.create(m, o(gpu ? 'webgpu' : 'wasm'))
