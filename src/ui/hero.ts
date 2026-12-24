@@ -4,13 +4,27 @@ import side from './hero/side.webp?url'
 import tall from './hero/tall.webp?url'
 import small from './hero/small.webp?url'
 import photo from './hero/motel.jpg?url'
-import { Glass, VIEWS, path, under, type View } from './hero/glass'
+import before from './hero/before.webp?url'
+import after from './hero/after.webp?url'
+import pWide from './hero/paper-wide.webp?url'
+import pSide from './hero/paper-side.webp?url'
+import pTall from './hero/paper-tall.webp?url'
+import pSmall from './hero/paper-small.webp?url'
+import pBefore from './hero/paper-before.webp?url'
+import pAfter from './hero/paper-after.webp?url'
+import notice from './hero/notice.pdf?url'
+import { Glass, VIEWS, path as along, under, type Scene, type View } from './hero/glass'
 
 // A joke card and a magic glass. The name on the card is FOGELL, and through the glass it is McLOVIN.
 // Drawn live. The still under it is the first moment of the loop, so nothing jumps, and it stays where there is no WebGL or less motion is asked for.
 
-const STILL: Record<keyof typeof VIEWS, string> = { wide, side, tall, small }
-const ALT = 'A joke membership card from Aloha Island that says FOGELL. Through a glass lens gliding over it, the name reads McLOVIN.'
+// The page about PDFs has a notice on paper instead, and it opens as a PDF.
+const paper = document.body.dataset.page === 'pdf'
+export const SCENE: Scene = paper ? { before: pBefore, after: pAfter, round: .004, word: [338 / 1024 - 1, 1 - 766 / 645] } : { before, after, round: .075, word: [844 / 800 - 1, 1 - 386 / 504] }
+const STILL: Record<keyof typeof VIEWS, string> = paper ? { wide: pWide, side: pSide, tall: pTall, small: pSmall } : { wide, side, tall, small }
+const ALT = paper ? 'A notice on a sheet of paper. It says the lift will be fixed by Friday. Through a glass lens gliding over it, it says Monday.' : 'A joke membership card from Aloha Island that says FOGELL. Through a glass lens gliding over it, the name reads McLOVIN.'
+
+const path = (v: View, t: number) => along(v, t, SCENE.word)
 
 /** `el` fills whatever box it is put in. */
 export function hero(): { el: HTMLElement; play(): void; stop(): void; photo: string } {
@@ -46,7 +60,7 @@ export function hero(): { el: HTMLElement; play(): void; stop(): void; photo: st
     // Not before the page itself has nothing left to do.
     const go = async () => {
       if (cv !== c) return
-      try { const g = await Glass.make(c); if (cv !== c) { g.free(); return } glass = g; inn.append(c); run() } catch (x) { if (cv === c) { dead = true; drop() } if (import.meta.env.DEV) console.warn(x) }
+      try { const g = await Glass.make(c, SCENE); if (cv !== c) { g.free(); return } glass = g; inn.append(c); run() } catch (x) { if (cv === c) { dead = true; drop() } if (import.meta.env.DEV) console.warn(x) }
     }
     const calmDown = () => 'requestIdleCallback' in window ? requestIdleCallback(() => void go(), { timeout: 2500 }) : setTimeout(() => void go(), 500)
     if (document.readyState === 'complete') calmDown(); else addEventListener('load', calmDown, { once: true })
@@ -70,5 +84,5 @@ export function hero(): { el: HTMLElement; play(): void; stop(): void; photo: st
   new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; run() }, { threshold: .15 }).observe(el)
   document.addEventListener('visibilitychange', run); calm.addEventListener('change', run)
   if (import.meta.env.DEV) Object.assign(el, { peek: () => ({ t, sharp, live: !!glass && !!raf, hand: !!hand, off: Math.hypot(off[0], off[1]) }) })
-  return { el, play() { if (!on) dead = false; on = true; fit(); run() }, stop() { on = false; run() }, photo }
+  return { el, play() { if (!on) dead = false; on = true; fit(); run() }, stop() { on = false; run() }, photo: paper ? notice : photo }
 }

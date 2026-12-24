@@ -29,3 +29,11 @@ body:not([data-mode=home]):not([data-mode=start]) #front { display: none; }
   #more { padding-top: 64px; padding-inline: 24px; } #more .steps { grid-template-columns: 1fr; gap: 34px; margin-top: 38px; } #more .swaps { margin: 84px 0; font-size: 5.500vw; } .qa { grid-template-columns: 1fr; padding: 22px 0; } #more .end { margin-top: 48px; } #more .end .solid { width: 100%; }
 }
 @media (max-height: 640px) and (max-width: 559px) { #next { display: none; } }
+
+/* The pages about one kind of file */
+#more dl + h2, #more .pair + h2, #more .how + h2, #more h2.gap { margin-top: 112px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 48px; } .pair figure { margin: 0; } .pair img { display: block; width: 100%; height: auto; border-radius: 12px; } .pair figcaption { margin-top: 10px; font-weight: 500; }
+.how { counter-reset: n; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 44px !important; } .how li { counter-increment: n; } .how li::before { content: counter(n); display: block; font-size: 46px; line-height: 1; font-weight: 600; letter-spacing: -.04em; color: var(--accent); margin-bottom: 14px; } .how p { margin-top: 4px; }
+.day .shot { background: #fff; } .day .shot.typed { background: #e9e9ed; } .day .shot > i { left: 4.3%; top: 44.5%; width: 34.2%; height: 33%; }
+.else { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 56px; padding-top: 18px; border-top: .5px solid #0000002e; } .else a { color: var(--accent); text-decoration: none; font-weight: 500; min-height: 44px; display: flex; align-items: center; } @media (hover: hover) { .else a:hover { text-decoration: underline; } }
+@media (max-width: 760px) { #more dl + h2, #more .pair + h2, #more .how + h2, #more h2.gap { margin-top: 76px; } .pair { grid-template-columns: 1fr; margin-top: 36px; } .how { grid-template-columns: 1fr; gap: 26px; } .how li { display: grid; grid-template-columns: 44px 1fr; } .how li::before { grid-row: 1 / 3; font-size: 34px; margin: 0; } }

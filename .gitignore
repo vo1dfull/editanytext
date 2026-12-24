@@ -4,4 +4,7 @@ core/target
 .vite
 .vercel
 shots
+# written by scripts/pages.mjs
+/edit-text-in-image.html
+/edit-pdf-text.html
 .env*

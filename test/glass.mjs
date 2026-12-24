@@ -9,7 +9,7 @@ const frames = (p, ms) => p.evaluate(ms => new Promise(r => { const a = []; let 
 { // the loop closes, and the still is its first picture
   const p = await go(1100, 600); await p.goto(at + 'test/glass.html'); await p.waitForFunction('window.ok')
   const r = await p.evaluate(async () => { const px = async u => { const i = new Image(); i.src = u; await i.decode(); const c = new OffscreenCanvas(540, 272), g = c.getContext('2d'); g.drawImage(i, 0, 0, 540, 272); return g.getImageData(0, 0, 540, 272).data }, d = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length }
-    const a = await px(await shot('wide', 0, 2)), z = await px(await shot('wide', M.LOOP, 2)), s = await px('/src/ui/hero/wide.webp'); let step = 0; for (let t = 0; t < M.LOOP; t += 1 / 60) { const x = M.path(M.VIEWS.wide, t), y = M.path(M.VIEWS.wide, t + 1 / 60); step = Math.max(step, Math.hypot(x[0] - y[0], x[1] - y[1])) } return { loop: d(a, z), still: d(a, s), step } })
+    const a = await px(await shot('wide', 0, 2)), z = await px(await shot('wide', M.LOOP, 2)), s = await px('/src/ui/hero/wide.webp'); let step = 0; for (let t = 0; t < M.LOOP; t += 1 / 60) { const x = M.path(M.VIEWS.wide, t, SCENE.word), y = M.path(M.VIEWS.wide, t + 1 / 60, SCENE.word); step = Math.max(step, Math.hypot(x[0] - y[0], x[1] - y[1])) } return { loop: d(a, z), still: d(a, s), step } })
   ok('the loop has no seam', r.loop < .05, r.loop.toFixed(3)); ok('the still is the first moment', r.still < 1, r.still.toFixed(2)); ok('it never jumps', r.step < .03, r.step.toFixed(4)); await p.context().close()
 }
 { const p = await go(1440, 860); await p.goto(at); await live(p); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(O, 'glass-pc.png') })

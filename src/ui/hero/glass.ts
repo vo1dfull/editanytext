@@ -1,6 +1,6 @@
 import G from './lens.json'
-import beforeUrl from './before.webp?url'
-import afterUrl from './after.webp?url'
+
+
 import lightUrl from './light.webp?url'
 
 // A joke card and a glass lens over it, traced ray by ray. Under the glass the name on the card is another one.
@@ -18,13 +18,14 @@ export const VIEWS: Record<'wide' | 'side' | 'tall' | 'small', View> = {
   tall: { w: 390, h: 463, pitch: .34, card: card(0, .06, .745, .13), R: .345, park: [.33, -.50], bow: -.06 },
   small: { w: 320, h: 272, pitch: .36, card: card(-.02, .05, .99, .09), R: .455, park: [.50, -.46], bow: -.08 },
 }
-/** The middle of the name on the card, in parts of its half sizes. */
-const NAME: V2 = [844 / 800 - 1, 1 - 386 / 504]
+/** What lies under the glass: the picture before and after, how round its corners are, and the middle of the word that changes, in parts of its half sizes. */
+export interface Scene { before: string; after: string; round: number; word: V2 }
+
 export const HOLD = 3.0, GO = 1.9, REST = 1.2, LOOP = HOLD + 2 * GO + REST
 
 const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * t * (t * (6 * t - 15) + 10) }
 /** The spot on the card that the glass looks at, by time. */
-export function path(v: View, t: number): V2 {
+export function path(v: View, t: number, NAME: V2): V2 {
   const u = ((t + HOLD / 2) % LOOP + LOOP) % LOOP, a: V2 = [NAME[0] * v.card.half[0], NAME[1] * v.card.half[1]] // time 0 is the middle of the rest on the name
   const f = ease((u - HOLD) / GO) - ease((u - HOLD - GO - REST) / GO), w = 2 * Math.PI * t / LOOP, sway: V2 = [Math.sin(w) * .009, Math.sin(w * 2 + 1) * .006], arc = Math.sin(Math.PI * f) * v.bow * (u < HOLD + GO + REST / 2 ? 1 : -.5)
   const dx = v.park[0] - a[0], dy = v.park[1] - a[1], l = Math.hypot(dx, dy)
@@ -36,7 +37,7 @@ const FRAG = `#version 300 es
 precision highp float; precision highp int;
 out vec4 o;
 uniform vec4 box; uniform vec3 cam, cr, cu, cf; uniform float px; uniform vec4 card; uniform vec2 turn;
-uniform vec3 lc, ln; uniform float R;
+uniform vec3 lc, ln; uniform float R, round_;
 uniform sampler2D before, after, light;
 const vec3 L = normalize(vec3(${G.light.map(f)})); const float IOR = ${f(G.ior)}, HOV = ${f(G.hover)};
 const vec2 SP[4] = vec2[4](${G.spheres.map(s => `vec2(${s.map(f)})`).join(',')});
@@ -45,7 +46,7 @@ const vec3 W = normalize(vec3(-.74, .66, .62)); const vec3 PAGE = vec3(.9131, .9
 float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 // The colour of the page or the card at a spot, before (false) or behind (true) the glass. T is the light that arrives there past the glass.
 vec3 ground(vec2 q, float lod, bool behind, vec3 T) {
-  mat2 M = mat2(turn.x, -turn.y, turn.y, turn.x); vec2 p = M * (q - card.xy), l = M * L.xy, b = card.zw; float rr = b.x * .075, d = rbox(p, b, rr), on = clamp(.5 - d / px, 0., 1.); vec3 col = PAGE;
+  mat2 M = mat2(turn.x, -turn.y, turn.y, turn.x); vec2 p = M * (q - card.xy), l = M * L.xy, b = card.zw; float rr = b.x * round_, d = rbox(p, b, rr), on = clamp(.5 - d / px, 0., 1.); vec3 col = PAGE;
   if (on < 1.) {
     vec2 z = p + vec2(0., b.y * .022); float e = rbox(z, b, rr); // the thickness of the plastic, on the side you see
     float a = smoothstep(.05, -.035, rbox(p + l * .035, b, rr)), w = smoothstep(.22, -.16, rbox(p + l * .10, b - .02, rr));
@@ -120,14 +121,15 @@ void main() {
 }`
 
 const pic = async (u: string) => { const r = await fetch(u); if (!r.ok) throw Error(u); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }) }
-let pics: Promise<ImageBitmap[]> | null = null
-export const load = () => pics ??= Promise.all([beforeUrl, afterUrl, lightUrl].map(pic)).catch(e => { pics = null; throw e })
+
+const pics = new Map<string, Promise<ImageBitmap[]>>()
+export const load = (s: Scene) => { let p = pics.get(s.before); if (!p) pics.set(s.before, p = Promise.all([s.before, s.after, lightUrl].map(pic)).catch(e => { pics.delete(s.before); throw e })); return p }
 
 export interface Pose { at: V2; tilt: V2 }
 export class Glass {
   private gl: WebGL2RenderingContext; private pr: WebGLProgram; private tex: WebGLTexture[] = []; private loc: Record<string, WebGLUniformLocation | null> = {}; private view: View | null = null
   /** Takes a canvas and the three baked pictures. Compiles in the background where the browser can. */
-  static async make(cv: HTMLCanvasElement): Promise<Glass> { const p = await load(), g = new Glass(cv, p); await g.ready(); return g }
+  static async make(cv: HTMLCanvasElement, s: Scene): Promise<Glass> { const p = await load(s), g = new Glass(cv, p); await g.ready(); g.gl.uniform1f(g.loc.round_, s.round); return g }
   private constructor(readonly cv: HTMLCanvasElement, p: ImageBitmap[]) {
     const gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'default', failIfMajorPerformanceCaveat: true }); if (!gl) throw Error('no WebGL')
     this.gl = gl; const pr = this.pr = gl.createProgram()!

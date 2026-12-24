@@ -715,7 +715,7 @@ page1.addEventListener('scroll', () => $('app').classList.toggle('down', page1.s
 $('next').onclick = () => $('more').scrollIntoView({ behavior: calmly.matches ? 'auto' : 'smooth' }); $('again').onclick = () => $('first').click()
 $('try').onclick = $('film').onclick = async () => {
   if (!reel || busyText) return; const u = reel.photo; busyText = 'Getting the photo'; work(busyText); wake()
-  try { const r = await fetch(u); if (!r.ok) throw Error(String(r.status)); const b = await r.blob(); busyText = ''; await openFile(b, 'sample photo.' + (/png|webp/.exec(b.type)?.[0] ?? 'jpg')) }
+  try { const r = await fetch(u); if (!r.ok) throw Error(String(r.status)); const b = await r.blob(); busyText = ''; await openFile(b, /pdf/.test(b.type) ? 'lift notice.pdf' : 'sample photo.' + (/png|webp/.exec(b.type)?.[0] ?? 'jpg')) }
   catch (x) { busyText = ''; work(''); panel(); oops(x, 'The photo did not load, but you can still choose your own.') }
 }
 /** The old sample, already read, for the tests: open the page with ?sample. */
