@@ -90,7 +90,7 @@ export const PAGES = [{
       ${qa([
     ['Can I edit a PDF without Adobe Acrobat?', 'Yes. It runs in your browser and there’s nothing to install or sign up for.'],
     ['Will the font change?', 'Many PDFs carry their own fonts, and then your new words use the same one. If a letter you need isn’t in there, or the page is a scan, it finds the closest of 158 font families.'],
-    ['Why does the font change in other editors?', 'Usually because the font isn’t on your computer and the PDF only carries the letters it already uses. So the program swaps in a font it does have.'],
+    ['Why does the font change in other editors?', 'Usually because the font isn’t on your computer and the PDF only carries the letters it already uses. So the program swaps in a font it does have. <a href="/pdf-font-changes">See it happen.</a>'],
     ['Is it really free?', 'Yes. No account, no watermark and no daily limit.'],
     ['Can I edit a scanned PDF?', 'Yes. It reads the words from the picture of the page, and gives yours the same ink and the same softness. <a href="/edit-scanned-pdf">More about scans.</a>'],
     ['Can I change more than one page?', 'Yes. Turn the pages and change what you like. They’re all saved together in one PDF.'],
@@ -229,6 +229,52 @@ export const PAGES = [{
     ['Can I change a contract or a certificate?', 'Fix your own drafts, sure. Changing a signed or official paper to mislead someone is a crime.'],
   ])}
       <p class="under">The brochure is from the Fort William Henry Hotel, 1915, in the public domain, from Wikimedia Commons.</p>`,
+}, {
+  slug: 'pdf-font-changes', kind: 'pdf', link: 'Why PDF fonts change',
+  title: 'Why the font changes when you edit a PDF | EditAnyText',
+  description: 'A PDF often carries only the letters it already uses. Type a new one and the editor swaps the font. See it in a real file, check yours, and keep the same font.',
+  h1: 'Why the font changes when you edit a PDF', choose: 'Choose a PDF', try: 'Try it on a PDF', share: 'share-pdf.jpg', ogDescription: 'Most PDFs only carry the letters they already use. Here’s one that ran out.',
+  shareAlt: 'Edit the text in a PDF. A magnifying glass over a paper notice turns the word Friday into Monday.',
+  more: `<h2>This PDF has no letter M</h2>
+      <p class="lead">It’s a small notice with two words in bold, NOTICE and Friday. To save space, the file only kept the bold letters those two words need: N O T I C E F r i d a y. Now try to write Monday. The M, the o and the n aren’t in there.</p>
+      <div class="trio">
+        <figure>${img('friday', 720, 360, 'Two lines from a PDF. The second one says Friday in bold letters with thick square feet.')}<figcaption>The PDF</figcaption></figure>
+        <figure>${img('monday-wrong', 720, 360, 'The same lines. The second one now says Monday in a plain font without the square feet, so it no longer matches.')}<figcaption>Swapped for another font</figcaption></figure>
+        <figure>${img('monday-same', 720, 360, 'The same lines. The second one says Monday in the same bold font as before.')}<figcaption>The same font, found again</figcaption></figure>
+      </div>
+      <p class="under">We made the middle one by picking the wrong font on purpose in this editor. The last one is what it does by itself. “Try it on a PDF” opens this same file.</p>
+      <h2 class="gap">The usual reasons</h2>
+      ${qa([
+    ['Only some letters are in the file', 'Most programs keep just the letters a PDF uses. It’s called a subset. It looks perfect until you type a letter that was never there.'],
+    ['The font isn’t in the file at all', 'Then every computer picks a stand-in, and the PDF can look different on yours before you’ve changed a thing.'],
+    ['The font isn’t on your computer', 'A desktop editor often needs the font installed to type new words in it. If it isn’t, you get something like Arial or Times.'],
+    ['There’s no text, only a picture', 'A scan has no fonts in it. The editor has to guess from the shapes. <a href="/edit-scanned-pdf">More about scans.</a>'],
+  ])}
+      <h2>Check your own PDF</h2>
+      <ol class="how">
+        <li><h3>Open it in Adobe Reader</h3><p>The free one is enough.</p></li>
+        <li><h3>Press Ctrl+D</h3><p>Cmd+D on a Mac. It opens the document’s properties.</p></li>
+        <li><h3>Go to Fonts</h3><p>You’ll see the name of every font the file uses.</p></li>
+        <li><h3>Read the brackets</h3><p>“Embedded Subset” usually means only some letters are inside. Nothing about embedding means the font isn’t in there.</p></li>
+      </ol>
+      <h2>How to keep the same font</h2>
+      ${qa([
+    ['Change the original', 'If you still have the Word or InDesign file, fix it there and export it again. Nothing beats that.'],
+    ['Install the font', 'The Fonts list gives you its name. Many are free, and the paid ones are sold by whoever made them. Then your desktop editor can use it.'],
+    ['Use letters that are already there', 'Going from 12 May to 21 May needs nothing new. This is why some edits come out fine and the next one doesn’t.'],
+    ['Let this page look for it', 'It uses the PDF’s own font when the letters are there. When they aren’t, it compares the old words with 158 font families and takes the closest.'],
+    ['Making the PDF yourself?', 'Keep the original file next to it. Some programs have a setting to put the whole font in, but it doesn’t always work, so check the Fonts list afterwards.'],
+  ])}
+      <h2>When it can’t find yours</h2>
+      <p class="lead">The font in the notice is Zilla Slab, which is free, so it’s one of the 158. A font that a company had made for itself won’t be. You’ll get a close relative, and the editor says how close. If you have the font file, tap Style, then Font, then Use a font file.</p>
+      <h2 class="gap">Questions about PDF fonts</h2>
+      ${qa([
+    ['Why did only one letter change?', 'That letter wasn’t in the file, and the program borrowed it from another font. The rest were there, so they stayed.'],
+    ['Why is there a jumble like ABCDEF+ before the font’s name?', 'It marks a subset. The six letters are random, and the real name comes after the plus.'],
+    ['Can I take the font out of a PDF and install it?', 'It usually has letters missing, and most licences don’t allow it. Get the real one instead.'],
+    ['Will it still be a normal PDF afterwards?', 'Yes, but the pages you change are saved as a sharp picture with text on top that you can select. <a href="/edit-pdf-text">What that means for your file.</a>'],
+    ['Does my PDF get uploaded?', 'No. It’s opened, changed and saved in your browser.'],
+  ])}`,
 }]
 
 export const links = here => `<nav class="else" aria-label="More pages">${[['', 'EditAnyText'], ...PAGES.map(p => [p.slug, p.link]), ['spot-the-edit', 'Game: spot the edit']].filter(([s]) => s !== here).map(([s, t]) => `<a href="/${s}">${t}</a>`).join('')}</nav>`
