@@ -1,4 +1,9 @@
 {
+  "framework": null,
+  "buildCommand": "node scripts/extras.mjs && npm run build",
+  "outputDirectory": "dist",
+  "git": { "deploymentEnabled": { "*": false, "main": true } },
+  "github": { "silent": true },
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [

@@ -43,3 +43,4 @@ body:not([data-mode=home]):not([data-mode=start]) #front { display: none; }
 #more .under { margin-top: 18px; font-size: 15px; } #more dl + .under { margin-top: 40px; } #more dd a { color: var(--accent); }
 @media (max-width: 760px) { .trio { grid-template-columns: 1fr; margin-top: 36px; } }
 #more figure img { box-shadow: 0 0 0 1px #0000001a; }
+.lead a, .under a { color: var(--accent); }

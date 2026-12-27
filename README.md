@@ -4,6 +4,10 @@ Change the words in any photo or PDF. Tap a word, type something else, and the n
 
 Try it: https://editanytext.in
 
+| Before | After |
+| --- | --- |
+| ![A motel sign](src/ui/hero/sign-before.webp) | ![The same sign, now it says hotel](src/ui/hero/sign-after.webp) |
+
 Or play [spot the edit](https://editanytext.in/spot-the-edit). Five photos, one fake line in each.
 
 Everything runs in your browser. Your files are never uploaded.
@@ -27,6 +31,8 @@ Then open http://localhost:5199. `npm run build` makes the finished site in `dis
 - `src/ui/hero` is the magic glass on the first screen, live in WebGL
 - `src/ui/spot.ts` is the game
 - `scripts/pages.mjs` writes the extra pages, like the one for scanned PDFs, from `index.html`. Change the text there, not in the pages
+
+A push to `main` goes live on editanytext.in. `scripts/extras.mjs` adds a few pictures there that aren’t ours to share, so your copy shows a joke card instead.
 
 There is a small visitor counter at the bottom of `index.html` and `spot-the-edit.html`. It only runs on editanytext.in, so your copy counts nothing.
 

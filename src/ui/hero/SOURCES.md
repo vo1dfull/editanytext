@@ -6,6 +6,7 @@
 - `motel.jpg`, the photo that opens: Tim Mossholder, Wikimedia Commons, CC0.
 - `notice.pdf` and the `paper-`, `day-`, `friday` and `monday-` pictures: our own. The day was changed with the editor itself. Lettering: Zilla Slab, SIL Open Font License 1.1.
 - `sign-before.webp` and `sign-after.webp`: from the same photo by Tim Mossholder, CC0. The word was changed with the editor itself.
+- The `flyer-` pictures: our own. The day was changed with the editor itself. Lettering: Ultra, Apache License 2.0, and Arvo, SIL Open Font License 1.1.
 - The `bagel-` pictures: from "Bread shortage sign due to maui gas leak" by Sonia, CC0, https://commons.wikimedia.org/wiki/File:Bread_shortage_sign_due_to_maui_gas_leak.jpg. Changed with the editor itself; `bagel-sharp.webp` with the blur turned off.
 - The `bus-` and `glare-` pictures: from "RapidKL bus timetable" by Scottinglis, public domain, https://commons.wikimedia.org/wiki/File:RapidKL_bus_timetable.JPG. Changed with the editor itself.
 - The `menu-` and `pond-` pictures: from "1915-07-25 Fort William Hotel Lake George New York menu B", author unknown, public domain, https://commons.wikimedia.org/wiki/File:1915-07-25_Fort_William_Hotel_Lake_George_New_York_menu_B.jpg. Changed with the editor itself.

@@ -275,6 +275,64 @@ export const PAGES = [{
     ['Will it still be a normal PDF afterwards?', 'Yes, but the pages you change are saved as a sharp picture with text on top that you can select. <a href="/edit-pdf-text">What that means for your file.</a>'],
     ['Does my PDF get uploaded?', 'No. It’s opened, changed and saved in your browser.'],
   ])}`,
+}, {
+  slug: 'fix-typo-in-image', kind: 'image', link: 'Fix a typo in a flyer or picture',
+  title: 'Fix a typo in an image when you only have the JPG | EditAnyText',
+  description: 'Spotted a typo after the flyer was made? Tap the word and type it right. It keeps the same font, size and colour, and the fix doesn’t show. Free, no sign-up.',
+  h1: 'Fix a typo in a picture', choose: 'Choose the picture', share: 'share.jpg', ogDescription: 'You only have the JPG and there’s a typo in it. Tap the word, type it right.',
+  more: `<h2>There’s always one</h2>
+      <p class="lead">The flyer is done, the design file is gone, and now somebody points at the date. We made this one to try it. It was saved as an ordinary JPG, and the editor worked out the font by itself.</p>
+      <div class="pair">
+        <figure>${img('flyer-before', 1100, 640, 'A yard sale flyer. The day is misspelled as SATRUDAY.')}<figcaption>Satruday</figcaption></figure>
+        <figure>${img('flyer-after', 1100, 640, 'The same flyer. The day now says SATURDAY, in the same letters.')}<figcaption>Saturday</figcaption></figure>
+      </div>
+      <h2>How to fix yours</h2>
+      <ol class="how">
+        <li><h3>Get the best copy</h3><p>The file you were sent beats a screenshot of it. Chat apps shrink pictures, so ask for it as a file if you can.</p></li>
+        <li><h3>Tap the line</h3><p>The whole line opens for typing. Fix the letters and leave the rest.</p></li>
+        <li><h3>Hold Before</h3><p>It flips back to the old picture, so you can see that nothing else moved.</p></li>
+        <li><h3>Save</h3><p>Same width, same height. Pick PNG if it’s going to a printer.</p></li>
+      </ol>
+      <h2>Small mistakes this is good for</h2>
+      ${qa([
+    ['Swapped or missing letters', 'The easiest kind. The line stays about as long as it was, so it sits exactly where the old one did.'],
+    ['A wrong time, price or phone number', 'Digits work like letters. <a href="/edit-text-in-image">There are more examples here.</a>'],
+    ['A name you got wrong', 'Longer names are fine too. If one doesn’t fit, drag the corner of the line to make it smaller.'],
+    ['A word that shouldn’t be there', 'Use Erase and paint over it. The background gets filled in.'],
+  ])}
+      <h2>When to go back to the design</h2>
+      <p class="lead">If you still have the Canva, Word or Photoshop file, fix it there. If the whole text has to change, start over. And if the lettering is hand-drawn or bent around a curve, this will struggle.</p>
+      <h2 class="gap">Questions about typos</h2>
+      ${qa([
+    ['Will people see that it was changed?', 'On a flyer like the one above, no. With an unusual font it takes the closest of 158 font families, and the editor tells you how close that is.'],
+    ['It’s already printed. Can I use a photo of it?', 'Yes, take one straight on and in even light. <a href="/edit-text-in-blurry-photo">If it comes out soft, the new letters get the same blur.</a>'],
+    ['Does it check my spelling?', 'No. It changes what you type, so read it twice.'],
+    ['Can I do it on my phone?', 'Yes, in the browser. There’s nothing to install.'],
+    ['Does it leave a watermark?', 'No, and there’s no account and no limit.'],
+  ])}`,
+}, {
+  slug: 'privacy', kind: 'image', link: 'Privacy',
+  title: 'Privacy: your files stay on your device | EditAnyText',
+  description: 'Your photos and PDFs are opened, read and changed in your own browser and never sent to us. What the site does count, and how to check it yourself.',
+  h1: 'Your files stay with you', choose: 'Choose a photo or PDF', share: 'share.jpg', ogDescription: 'What happens to your photos and PDFs here, and how to check it yourself.',
+  more: `<h2>What happens to your file</h2>
+      <p class="lead">It’s opened, read, changed and saved in your own browser. Nothing is uploaded, and there’s nothing on our side that could receive it.</p>
+      <h2 class="gap">What the site does send and count</h2>
+      ${qa([
+    ['The editor comes to you', 'Your browser downloads the page, the fonts and the small programs that read text. They all come from editanytext.in.'],
+    ['Visits are counted', 'With Vercel Web Analytics: which page, which country, which site you came from, and what kind of device and browser. No cookies, and nothing about your files or what you type.'],
+    ['Vercel runs the server', 'Like any web host it sees the IP address a request comes from. <a href="https://vercel.com/legal/privacy-policy">That’s covered by their policy.</a>'],
+    ['Nothing is kept in your browser', 'No cookies and no saved files. Close the tab and your picture is gone, so save it first. Your browser may keep a copy of the editor itself, so that it opens faster next time.'],
+  ])}
+      <h2>Check it yourself</h2>
+      ${qa([
+    ['Turn off the internet', 'Open a picture, wait until it has been read, then switch off your Wi-Fi. You can still tap, type and save.'],
+    ['Watch what gets sent', 'Press F12, open the Network tab and edit something. Your file isn’t in the list.'],
+    ['Read the code', 'All of it is public. <a href="https://github.com/vo1dfull/editanytext">It’s on GitHub.</a>'],
+  ])}
+      <h2>Who makes this</h2>
+      <p class="lead">One person, vo1dfull. There are no ads and nothing is for sale. If something looks wrong or you have a question, <a href="https://github.com/vo1dfull/editanytext/issues">open an issue on GitHub</a>. Don’t put private pictures in it, everybody can see those.</p>
+      <p class="under">Last changed on 28 December 2026.</p>`,
 }]
 
 export const links = here => `<nav class="else" aria-label="More pages">${[['', 'EditAnyText'], ...PAGES.map(p => [p.slug, p.link]), ['spot-the-edit', 'Game: spot the edit']].filter(([s]) => s !== here).map(([s, t]) => `<a href="/${s}">${t}</a>`).join('')}</nav>`
