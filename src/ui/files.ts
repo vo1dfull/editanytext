@@ -24,7 +24,7 @@ export function jpegQuality(b: Uint8Array): number {
 export interface Loaded { name: string; kind: 'png' | 'jpg' | 'webp' | 'pdf'; pdf?: PdfFile; w: number; h: number; px?: Uint8ClampedArray; copy?: ArrayBuffer; show?: ImageBitmap; read?: ImageBitmap; jpegQ: number; shrunk: boolean }
 
 const decode = (src: ImageBitmap, w: number, h: number) => new Promise<{ px: Uint8ClampedArray; copy: ArrayBuffer; show: ImageBitmap; read: ImageBitmap }>((ok, no) => {
-  const k = new Worker(new URL('./decode.ts', import.meta.url), { type: 'module' }), end = () => k.terminate()
+  const k = new Worker(new URL('./decode.ts', import.meta.url), { type: 'module' }), end = () => { clearTimeout(late); k.terminate() }, late = setTimeout(() => { end(); no(new Error('Too slow')) }, 25000)
   k.onmessage = e => { end(); e.data.e ? no(new Error(e.data.e)) : ok(e.data) }; k.onerror = e => { end(); no(new Error(e.message)) }; k.postMessage({ src, w, h }, [src])
 })
 
@@ -43,7 +43,7 @@ export async function loadImage(b: Blob, name: string): Promise<Loaded> {
   if (!px) {
     const c = document.createElement('canvas'); c.width = W; c.height = H
     const x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, W, H)
-    px = x.getImageData(0, 0, W, H).data; if ('close' in src) src.close()
+    px = x.getImageData(0, 0, W, H).data; c.width = 0; if ('close' in src) src.close()
   }
   const q = k < 1 ? 0 : jpegQuality(head)
   return { name, kind: head[0] === 0xff && head[1] === 0xd8 ? 'jpg' : /webp/.test(b.type) ? 'webp' : 'png', w: W, h: H, px, copy, show, read, jpegQ: q, shrunk: k < 1 }

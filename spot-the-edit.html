@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spot the edit: which words in these photos are fake? | EditAnyText</title>
+<meta name="description" content="Five real photos. One line in each was changed with a free text editor. Tap the one you think is fake and see how many you catch.">
+<link rel="canonical" href="https://editanytext.in/spot-the-edit">
+<meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EditAnyText">
+<meta property="og:url" content="https://editanytext.in/spot-the-edit">
+<meta property="og:title" content="Can you spot the edit?">
+<meta property="og:description" content="Five real photos. One line in each is fake. Good luck.">
+<meta property="og:image" content="https://editanytext.in/share-spot.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A bakery notice photographed in a shop, with the question: which line is fake?">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","@id":"https://editanytext.in/spot-the-edit","url":"https://editanytext.in/spot-the-edit","name":"Spot the edit","description":"Five real photos. One line in each was changed. Tap the one you think is fake.","isPartOf":{"@type":"WebSite","@id":"https://editanytext.in/#site","name":"EditAnyText","url":"https://editanytext.in/"}}
+</script>
+<link rel="stylesheet" href="/src/ui/style.css">
+<link rel="stylesheet" href="/src/ui/more.css">
+<link rel="stylesheet" href="/src/ui/spot.css">
+</head>
+<body>
+<header id="top"><a id="mark" href="/" aria-label="EditAnyText, the editor">Edit<b>Any</b>Text</a><ol id="dots" aria-hidden="true"></ol></header>
+<main>
+  <section id="game">
+    <div id="ask"><h1>One line in this photo is fake</h1><p id="hint" role="status">Tap the line you don’t trust.</p></div>
+    <div id="photo"><noscript>The game needs JavaScript.</noscript></div>
+    <div id="after"></div>
+  </section>
+  <article id="more">
+    <h2>Every one is a real edit</h2>
+    <p class="lead">These are ordinary photos: a shop notice, a bus stop, a museum wall. We opened each one in EditAnyText, tapped one line and typed something else. No other program touched the words.</p>
+    <h2 class="gap">What gives a fake away</h2>
+    <dl>
+      <div class="qa"><dt>Letters that are too sharp</dt><dd><p>A photo is always a little soft. Letters that look cut out with scissors were added later. <a href="/edit-text-in-blurry-photo">Matching the blur</a> is most of the work.</p></dd></div>
+      <div class="qa"><dt>Ink that is too even</dt><dd><p>Real print fades, shines and picks up grain. A flat, perfect black in the middle of it is suspicious.</p></dd></div>
+      <div class="qa"><dt>A wrong slant</dt><dd><p>Paper is rarely photographed straight on, so every line leans a bit. A new one has to lean with them.</p></dd></div>
+      <div class="qa"><dt>Uneven spacing</dt><dd><p>Compare the gaps between letters with the lines above and below. This is the hardest one to get right, and the best place to look.</p></dd></div>
+    </dl>
+    <h2>So what can you still trust?</h2>
+    <p class="lead">Not a picture by itself. If a photo of a notice, a price or a message matters, check it with whoever wrote it. That was good advice before this tool existed too.</p>
+    <p class="end"><a class="solid big" href="/">Change a photo yourself</a></p>
+    <p class="under">Photos from Wikimedia Commons, all free to use: shop notice by Sonia, bus timetable by Scottinglis, museum wall by BurgererSF, painting label by Judgefloro, hotel brochure from 1915. The editor is free and open source, and <a href="https://github.com/vo1dfull/editanytext">its code is on GitHub</a>.</p>
+    <nav class="else" aria-label="More pages"><a href="/">EditAnyText</a><a href="/edit-text-in-image">Edit text in an image</a><a href="/edit-pdf-text">Edit the text in a PDF</a><a href="/edit-text-in-screenshot">Edit text in a screenshot</a><a href="/edit-scanned-pdf">Edit a scanned PDF</a><a href="/edit-text-in-blurry-photo">Edit text in a blurry photo</a></nav>
+  </article>
+</main>
+<script type="module" src="/src/ui/spot.ts"></script>
+<script>
+// Counts the visit once the page has loaded. No cookies. Only on the real site.
+if (location.hostname === 'editanytext.in' && !navigator.webdriver) addEventListener('load', function () {
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments) }
+  var s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.append(s)
+})
+</script>
+</body>
+</html>

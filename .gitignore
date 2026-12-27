@@ -7,4 +7,7 @@ shots
 # written by scripts/pages.mjs
 /edit-text-in-image.html
 /edit-pdf-text.html
+/edit-text-in-blurry-photo.html
+/edit-text-in-screenshot.html
+/edit-scanned-pdf.html
 .env*

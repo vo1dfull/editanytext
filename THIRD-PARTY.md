@@ -15,7 +15,7 @@ The MIT licence of this project covers our own code. These parts keep their own 
 | typescript | 7.1.2 | Apache-2.0 |
 | vite | 8.4.5 | MIT |
 
-The text readers in `public/models` are PP-OCRv6 from PaddleOCR, Apache-2.0. The files in `public/pdf` come from PDF.js, Apache-2.0.
+The text readers in `public/models` are PP-OCRv6 from PaddleOCR, Apache-2.0. We changed them: `scripts/pack-models.mjs` rounds their numbers to one byte each to make them smaller. The files in `public/pdf` come from PDF.js, Apache-2.0.
 
 The eraser in `public/models/eraser.onnx` is LaMa (https://github.com/advimman/lama), Apache-2.0, by Roman Suvorov and others. It was exported by Carve (https://huggingface.co/Carve/LaMa-ONNX) and made smaller. It was trained on the Places2 photos.
 
@@ -23,9 +23,18 @@ The eraser in `public/models/eraser.onnx` is LaMa (https://github.com/advimman/l
 
 The full Apache-2.0 text is in `licenses/Apache-2.0.txt`.
 
-## Photo
+## Photos
 
-`src/ui/hero/motel.jpg` by Tim Mossholder, Wikimedia Commons, CC0.
+All from Wikimedia Commons. Links and what we changed are in [src/ui/hero/SOURCES.md](src/ui/hero/SOURCES.md).
+
+| Photo | By | Licence |
+|---|---|---|
+| `motel.jpg` and the `sign-` pictures | Tim Mossholder | CC0 |
+| Shop notice (`bagel-`, `notice-`, `share-spot.jpg`) | Sonia | CC0 |
+| Bus timetable (`bus-`, `glare-`) | Scottinglis | Public domain |
+| Hotel brochure from 1915 (`menu-`, `pond-`) | Unknown | Public domain |
+| Museum wall (`wall-`) | BurgererSF | CC0 |
+| Painting label (`label-`) | Judgefloro | Public domain |
 
 ## Fonts
 

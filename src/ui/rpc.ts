@@ -11,18 +11,20 @@ type Call = (m: string, a: any[]) => Promise<any>
 const quick = (ms: number) => new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), ms))
 
 /** The engine away from the page, so nothing it does can make the page stutter. */
-function away(): Call {
+function away(): { call: Call; stop: () => void } {
   const w = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' }), wait = new Map<number, { ok: (v: any) => void; no: (e: Error) => void; sid?: string }>(); let n = 0
   w.onmessage = e => { if ('p' in e.data) { const j = wait.get(e.data.p); if (j?.sid) heard(j.sid, e.data.part, e.data.stage); return } const p = wait.get(e.data.id); if (!p) return; wait.delete(e.data.id); 'e' in e.data ? p.no(new Error(e.data.e)) : p.ok(e.data.r) }
   w.onerror = e => { const err = new Error(e.message || 'The editor stopped working. Reload the page.'); for (const p of wait.values()) p.no(err); wait.clear() }
-  return (m, a) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no, sid: m === 'open' ? a[0] : undefined }); w.postMessage({ id, m, a }, a.filter(v => v instanceof ArrayBuffer)) })
+  return { stop: () => w.terminate(), call: (m, a) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no, sid: m === 'open' ? a[0] : undefined }); w.postMessage({ id, m, a }, a.filter(v => v instanceof ArrayBuffer)) }) }
 }
 /** The same engine inside the page, for browsers that can't draw anywhere else or that say they can and then draw nothing. */
 async function here(): Promise<Call> { const { api } = await import('../engine/api'); return async (m, a) => { if (m === 'open') a[6] = (part: number, stage: string) => heard(a[0], part, stage); return (api as any)[m](...a) } }
 
 let mode = ''
 const call: Promise<Call> = (async () => {
-  if (typeof OffscreenCanvas !== 'undefined') try { const c = away(); if (await Promise.race([c('works', [root]), quick(20000)])) { mode = 'worker'; return c } } catch { /* then here */ }
+  let w: ReturnType<typeof away> | null = null
+  if (typeof OffscreenCanvas !== 'undefined') try { w = away(); if (await Promise.race([w.call('works', [root]), quick(20000)])) { mode = 'worker'; return w.call } } catch { /* then here */ }
+  w?.stop() // or a slow one would go on next to the one in the page
   mode = 'page'; return here()
 })()
 export const engineAt = () => mode
@@ -53,7 +55,9 @@ export function watch(sid: string, tell: (part: number, stage: string) => void):
 }
 
 let begun: Promise<void> | null = null
-export const start = () => begun ??= engine.init(root).then(() => { setTimeout(() => engine.more().catch(() => {}), 1500) }).catch(e => { begun = null; throw e })
+/** The text reader is in. The rarer fonts wait for it, because reading comes first and both are big. */
+let canRead = () => {}; const readable = new Promise<void>(r => canRead = r)
+export const start = () => begun ??= engine.init(root).then(() => { void Promise.race([readable, new Promise(r => setTimeout(r, 30000))]).then(() => setTimeout(() => engine.more().catch(() => {}), 1500)) }).catch(e => { begun = null; throw e })
 
 export type { Drawn } from '../engine/session'
 export type { Match, Overrides, Patch, Quad, Style }
@@ -63,14 +67,14 @@ export type { Match, Overrides, Patch, Quad, Style }
 export interface Run { quad: Quad; text: string; conf: number }
 /** Plain pixels, for browsers that can't draw a picture away from the page. */
 export interface Pixels { px: Uint8ClampedArray; w: number; h: number }
-type Job = { load?: (part: number) => void; progress?: (part: number) => void; boxes?: (q: Quad[]) => void; part: number; base: number; key: string; found?: (n: number) => void; runs: (r: Run[]) => void; ok: () => void; no: (e: Error) => void }
+type Job = { load?: (part: number) => void; progress?: (part: number) => void; boxes?: (q: Quad[]) => void; part: number; base: number; key: string; found?: (n: number) => void; slow?: () => void; runs: (r: Run[]) => void; gone?: () => boolean; ok: () => void; no: (e: Error) => void }
 /** How far a reader got before it broke. The next one carries on from there, so the number never drops. */
 let before = { key: '', part: 0, at: 0 }
-let reader: Worker | null = null, jobs = new Map<number, Job>(), jn = 0, careful = false, quiet = 0
+let reader: Worker | null = null, jobs = new Map<number, Job>(), jn = 0, careful = false, quiet = 0, still = 0
 /** A reader that failed doesn't get better, so the next one starts fresh and asks for as little as it can. */
-function drop(e: Error) { clearTimeout(quiet); reader?.terminate(); reader = null; careful = true; const l = [...jobs.values()]; jobs.clear(); for (const j of l) before = { key: j.key, part: j.part, at: performance.now() }; for (const j of l) j.no(e) }
-/** Starts over when nothing has been heard for a minute with work still waiting. */
-const listen = () => { clearTimeout(quiet); if (jobs.size) quiet = window.setTimeout(() => drop(new Error('The text reader stopped answering')), 60000) }
+function drop(e: Error) { clearTimeout(quiet); clearTimeout(still); reader?.terminate(); reader = null; careful = true; const l = [...jobs.values()]; jobs.clear(); for (const j of l) before = { key: j.key, part: j.part, at: performance.now() }; for (const j of l) j.no(e) }
+/** Says so when it goes quiet, which a busy computer does too. Starts over after two minutes, and gives the careful one, which is slower, five. */
+const listen = () => { clearTimeout(quiet); clearTimeout(still); if (!jobs.size) return; still = window.setTimeout(() => { for (const j of jobs.values()) j.slow?.() }, 12000); quiet = window.setTimeout(() => drop(new Error('The text reader stopped answering')), careful ? 300000 : 120000) }
 export const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820
 
 /** Gets the text reader going, so it is ready by the time there is something to read. */
@@ -80,6 +84,7 @@ export function wake() {
   reader.onmessage = e => {
     const m = e.data, j = jobs.get(m.id)
     listen(); if (m.t === 'error') return drop(new Error(m.message))
+    if (m.t === 'ready') canRead()
     if (m.t === 'load') { for (const q of jobs.values()) q.load?.(m.part); return }
     if (!j) return
     if (m.t === 'progress') { const v = j.base + (1 - j.base) * Math.min(1, m.part); if (v > j.part) j.progress?.(j.part = v) }
@@ -91,7 +96,10 @@ export function wake() {
   reader.postMessage({ t: 'init', root, lite: small, careful })
 }
 
-export function read(bitmap: ImageBitmap | Pixels, on: { load?: (part: number) => void; progress?: (part: number) => void; boxes?: (q: Quad[]) => void; found?: (n: number) => void; runs: (r: Run[]) => void }, area?: { x: number; y: number; w: number; h: number }): Promise<void> {
+/** Ends the reading of pages that are closed. The reader itself stays, because loading it again takes longer than what it still had to do. */
+export function sweep() { for (const [id, j] of jobs) if (j.gone?.()) { jobs.delete(id); reader?.postMessage({ t: 'stop', id }); j.ok() } if (!jobs.size) listen() }
+
+export function read(bitmap: ImageBitmap | Pixels, on: { load?: (part: number) => void; progress?: (part: number) => void; boxes?: (q: Quad[]) => void; found?: (n: number) => void; slow?: () => void; runs: (r: Run[]) => void; gone?: () => boolean }, area?: { x: number; y: number; w: number; h: number }): Promise<void> {
   wake()
   return new Promise((ok, no) => { const id = ++jn, key = [...('px' in bitmap ? [bitmap.w, bitmap.h] : [bitmap.width, bitmap.height]), ...(area ? [area.x, area.y, area.w, area.h] : [])].join(), base = before.key === key && performance.now() - before.at < 3000 ? before.part : 0; before.key = ''; jobs.set(id, { ...on, ok, no, part: base, base, key }); reader!.postMessage({ t: 'read', id, bitmap, area }, 'px' in bitmap ? [] : [bitmap]); listen() })
 }

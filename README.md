@@ -4,6 +4,8 @@ Change the words in any photo or PDF. Tap a word, type something else, and the n
 
 Try it: https://editanytext.in
 
+Or play [spot the edit](https://editanytext.in/spot-the-edit). Five photos, one fake line in each.
+
 Everything runs in your browser. Your files are never uploaded.
 
 ## Run it
@@ -17,12 +19,16 @@ Then open http://localhost:5199. `npm run build` makes the finished site in `dis
 
 ## How it works
 
-- `src/ocr` finds and reads the text, with PP-OCRv6 running on your own device
+- `src/ocr` finds and reads the text, with PP-OCRv6 running on your own device. The models are packed to about a quarter of their size and unpacked in the browser. To pack them again you need Node 24: `node scripts/pack-models.mjs in.onnx out.pack`
 - `src/engine` works out the font, size, ink, blur, light and paper, cleans the old word away and draws the new one
 - `src/erase` is the eraser, LaMa running on your graphics chip. Devices that are too weak for it get a simpler one
 - `core` is the heavy part in Rust, compiled to WebAssembly. The result is included, so you only need Rust to change it: `node scripts/build-core.mjs`
 - `src/ui` is everything you see
 - `src/ui/hero` is the magic glass on the first screen, live in WebGL
+- `src/ui/spot.ts` is the game
+- `scripts/pages.mjs` writes the extra pages, like the one for scanned PDFs, from `index.html`. Change the text there, not in the pages
+
+There is a small visitor counter at the bottom of `index.html` and `spot-the-edit.html`. It only runs on editanytext.in, so your copy counts nothing.
 
 ## What it can't do well yet
 

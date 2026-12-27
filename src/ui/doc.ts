@@ -1,6 +1,6 @@
 import type { PdfFile, PdfFont } from '../pdf'
 import type { Match, Overrides, Patch, Quad, Style } from './rpc'
-import { engine } from './rpc'
+import { engine, sweep } from './rpc'
 
 /** One piece of text on the page. Never changed in place: edits make a new copy, so undo can put the old one back. */
 export interface Item {
@@ -25,6 +25,7 @@ export interface Page {
   state: 'reading' | 'ready' | 'failed'; found: number; load: number; why: string
   touched: Rect[] | null // every place that was ever written to, null when that is unknown
   dirty: number; resized: boolean
+  go: number // how often it was read, only the last one counts
   ready: Promise<unknown>
 }
 type Snap = Pick<Page, 'w' | 'h' | 'px' | 'orig' | 'items' | 'resized'>
@@ -74,7 +75,7 @@ export class Doc {
   get unsaved() { return !this.sample && this.count !== this.saved }
 
   add(index: number, w: number, h: number, px: Uint8ClampedArray, jpegQ: number, copy?: ArrayBuffer): Page {
-    const p: Page = { id: uid(), index, w, h, px, orig: px, items: [], jpegQ, fonts: [], state: 'reading', found: 0, load: 1, why: '', touched: [], dirty: 0, resized: false, ready: Promise.resolve() }
+    const p: Page = { id: uid(), index, w, h, px, orig: px, items: [], jpegQ, fonts: [], state: 'reading', found: 0, load: 1, why: '', touched: [], dirty: 0, resized: false, go: 0, ready: Promise.resolve() }
     this.pages[index] = p; this.sync(p, copy); return p
   }
   sync(p: Page, copy?: ArrayBuffer) { void engine.setPage(p.id, p.w, p.h, copy ?? p.px.slice().buffer, p.jpegQ) }
@@ -85,7 +86,7 @@ export class Doc {
     const idle = this.pages.filter((p): p is Page => !!p && p.index !== this.at && !p.dirty && !busy.has(p)).sort((a, b) => Math.abs(b.index - this.at) - Math.abs(a.index - this.at))
     while (idle.length > keep) this.drop(idle.shift()!)
   }
-  drop(p: Page) { this.pages[p.index] = null; this.forget(p, null); void engine.dropPage(p.id) }
+  drop(p: Page) { this.pages[p.index] = null; this.forget(p, null); void engine.dropPage(p.id); sweep() }
   close() { this.spare = null; for (const p of this.pages) if (p) this.drop(p); this.past = []; this.next = [] }
 
   /** Closes matches whose surroundings have changed. */

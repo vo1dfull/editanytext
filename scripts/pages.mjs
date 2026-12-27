@@ -8,9 +8,9 @@ const img = (n, w, h, alt) => `<img src="/src/ui/hero/${n}.webp" width="${w}" he
 
 export const PAGES = [{
   slug: 'edit-text-in-image', kind: 'image', link: 'Edit text in an image',
-  title: 'Edit text in an image online, free and in the same font | EditAnyText',
+  title: 'Edit text in an image with the same font, free | EditAnyText',
   description: 'Change the words in a JPG, PNG or screenshot. Tap the text, type over it, and the font, size, colour and blur stay the same. Free, no sign-up, nothing uploaded.',
-  h1: 'Edit the text in an image', choose: 'Choose an image', share: 'share.jpg',
+  h1: 'Edit text in an image with the same font', choose: 'Choose an image', share: 'share.jpg', ogDescription: 'Tap the words in a JPG, PNG or screenshot and type new ones. Same font, size, colour and blur.',
   more: `<h2>One letter turns a motel into a hotel</h2>
       <p class="lead">This is a real photo, changed with this editor. The old word came out, the new one went in, and the paint, the grain and the soft edges of the sign carried over.</p>
       <div class="pair">
@@ -20,9 +20,9 @@ export const PAGES = [{
       <h2>How to edit text in an image</h2>
       <ol class="how">
         <li><h3>Open it</h3><p>Choose a JPG, PNG or WebP, drop it on the page, or paste a screenshot with Ctrl+V.</p></li>
-        <li><h3>Tap the words</h3><p>Every line it can read becomes something you can tap.</p></li>
-        <li><h3>Type yours</h3><p>The new words show up in the picture while you type.</p></li>
-        <li><h3>Save it</h3><p>Same size as before, as a PNG, JPG, WebP or PDF.</p></li>
+        <li><h3>Tap the words</h3><p>It reads the picture first, which can take a few seconds. If it misses a line, draw a box around it.</p></li>
+        <li><h3>Type yours</h3><p>The new words show up in the picture while you type. Press Done when they’re right.</p></li>
+        <li><h3>Save it</h3><p>Same size as before, as a PNG, JPG, WebP or PDF. PNG keeps every pixel you didn’t touch.</p></li>
       </ol>
       <h2>What it copies from the old words</h2>
       ${qa([
@@ -32,20 +32,31 @@ export const PAGES = [{
     ['The angle', 'Signs, boxes and papers are rarely photographed straight on. The new words lean the same way the old ones did.'],
     ['The background', 'Whatever was behind the old word is filled back in before the new one goes on top.'],
   ])}
+      <h2>What it’s bad at</h2>
+      ${qa([
+    ['Handwriting and curved text', 'It’s made for printed letters on a straight line. Logos drawn by hand and words around a mug won’t come out well.'],
+    ['Glare and faded print', 'If part of a letter is missing in the photo, there isn’t enough left to copy. <a href="/edit-text-in-blurry-photo">Here’s one it got wrong.</a>'],
+    ['Whole paragraphs', 'It works a line at a time. Longer words push the rest of the line along, but they don’t wrap onto the next one.'],
+    ['Other alphabets', 'It’s made for Latin letters first. English, Spanish and French are fine.'],
+  ])}
       <h2>Questions about images</h2>
       ${qa([
     ['Can I edit a JPG or PNG without Photoshop?', 'Yes. You don’t need layers or the original design file. The flat picture is enough.'],
-    ['Can I change the text in a screenshot?', 'Yes, and screenshots usually come out best, because the letters are sharp and the background is plain. You can paste one straight in.'],
+    ['Can I change the text in a screenshot?', 'Yes, and screenshots usually come out best, because the letters are sharp and the background is plain. You can paste one straight in. <a href="/edit-text-in-screenshot">See two we changed.</a>'],
+    ['Can it tell me which font is in my picture?', 'It shows you the closest one it has, and tapping Style lists the next best. That may not be the font the designer really used.'],
+    ['Can I use my own font?', 'Yes. Tap Style, then Font, then Use a font file. It takes TTF, OTF and WOFF files.'],
+    ['What if the new words are longer?', 'The words after them on the same line move over. If it can tell there’s no more room, like on a sign, it makes the letters a little smaller.'],
+    ['The same word is in there five times. Do I change them one by one?', 'Not if they’re each on their own, like a price on a menu. Change one, and a switch lets you change the others too.'],
     ['Can I add words that weren’t there?', 'Yes. Tap Add, then tap where they should go.'],
     ['Can I make the text bigger or move it?', 'Yes. Pull a corner of the blue box to change the size, or drag the words somewhere else.'],
     ['Can I hide a number or a name?', 'Yes, there’s a tool for that. Use Solid for anything private, because blurred text can sometimes be guessed back.'],
-    ['What if the match looks wrong?', 'Tap Style. You can change the font, size, thickness, colour and blur by hand. Handwriting, curved text and strong glare are the hardest.'],
+    ['What if the match looks wrong?', 'Tap Style. You can change the font, size, thickness, colour and blur by hand.'],
   ])}`,
 }, {
   slug: 'edit-pdf-text', kind: 'pdf', link: 'Edit the text in a PDF',
-  title: 'Edit PDF text online, free and in the same font | EditAnyText',
+  title: 'Edit PDF text with the same font, free online | EditAnyText',
   description: 'Tap a line in a PDF, type something else, and it keeps the same font and size. Works on scanned PDFs too. Free, no sign-up, and your file stays on your device.',
-  h1: 'Edit the text in a PDF', choose: 'Choose a PDF', try: 'Try it on a PDF', share: 'share-pdf.jpg', ogTitle: 'Edit the text in a PDF', ogDescription: 'Tap a line, type something else. Same font, same page. Works on scans too.',
+  h1: 'Edit PDF text with the same font', choose: 'Choose a PDF', try: 'Try it on a PDF', share: 'share-pdf.jpg', ogTitle: 'Edit the text in a PDF', ogDescription: 'Tap a line, type something else. Same font, same page. Works on scans too.',
   shareAlt: 'Edit the text in a PDF. A magnifying glass over a paper notice turns the word Friday into Monday.',
   more: `<h2>Friday was never going to happen</h2>
       <p class="lead">Someone always spots the wrong date after the PDF is finished and the original file is gone. Open it here, tap the line and type the right one. The rest of the page stays where it was.</p>
@@ -54,26 +65,173 @@ export const PAGES = [{
         <li><span class="shot typed" aria-hidden="true"><b>Monday</b></span><h3>Type the right one</h3><p>You see it on the page while you type.</p></li>
         <li><span class="shot">${img('day-after', 760, 290, 'The same line. It now says It will be fixed by Monday, in the same font.')}</span><h3>Save the PDF</h3><p>Same page size, same look.</p></li>
       </ol>
-      <h2 class="gap">What happens to your PDF</h2>
+      <h2 class="gap">How to edit the text in a PDF</h2>
+      <ol class="how">
+        <li><h3>Open it</h3><p>Choose the PDF or drop it on the page.</p></li>
+        <li><h3>Find the line</h3><p>Turn pages with the arrows. Find lists all the text on a page, so you can search for a word.</p></li>
+        <li><h3>Change it</h3><p>Tap the line, type and press Done. Leave it empty to take the line out.</p></li>
+        <li><h3>Save it</h3><p>Save as PDF for the whole file, or as PNG or JPG for only the page you’re on.</p></li>
+      </ol>
+      <h2>What happens to your PDF</h2>
       ${qa([
     ['Pages you don’t touch', 'They’re copied into the new file exactly as they were.'],
-    ['Pages you change', 'They’re saved as a sharp picture of the page, with text on top that you can still select and copy. Links and form boxes on those pages stop working.'],
+    ['Pages you change', 'They’re saved as a sharp picture of the page, with text on top that you can still select and copy. Links on those pages stop working.'],
+    ['Bookmarks, forms and digital signatures', 'These don’t make it into the changed copy, whichever page you edit. Keep the original if you need them.'],
     ['The old words', 'They’re gone from the page, not hidden under a white box. Nobody can select them or move something aside to read them.'],
     ['Your file', 'It never leaves your device. The PDF is opened, changed and saved inside your browser.'],
+  ])}
+      <h2>When to use something else</h2>
+      ${qa([
+    ['You’re rewriting paragraphs', 'It works a line at a time, and text doesn’t flow onto the next line. Convert the PDF to Word for that.'],
+    ['It’s going to a print shop', 'A changed page is a picture of about 220 dots per inch. That’s fine on a screen or an office printer. A print shop will want the original file fixed.'],
+    ['The words are inside a picture on the page', 'On a page of normal text, words in a photo or a logo aren’t picked up by themselves. Tap Find, then One is missing, and draw a box around them.'],
   ])}
       <h2>Questions about PDFs</h2>
       ${qa([
     ['Can I edit a PDF without Adobe Acrobat?', 'Yes. It runs in your browser and there’s nothing to install or sign up for.'],
     ['Will the font change?', 'Many PDFs carry their own fonts, and then your new words use the same one. If a letter you need isn’t in there, or the page is a scan, it finds the closest of 158 font families.'],
-    ['Can I edit a scanned PDF?', 'Yes. It reads the words from the picture of the page, and gives yours the same ink and the same softness.'],
+    ['Why does the font change in other editors?', 'Usually because the font isn’t on your computer and the PDF only carries the letters it already uses. So the program swaps in a font it does have.'],
+    ['Is it really free?', 'Yes. No account, no watermark and no daily limit.'],
+    ['Can I edit a scanned PDF?', 'Yes. It reads the words from the picture of the page, and gives yours the same ink and the same softness. <a href="/edit-scanned-pdf">More about scans.</a>'],
     ['Can I change more than one page?', 'Yes. Turn the pages and change what you like. They’re all saved together in one PDF.'],
     ['What about a PDF with a password?', 'It asks for the password and opens it. Once you change something, the copy you save has no password on it.'],
     ['Can it merge, sign or fill in forms?', 'No. It changes words, adds words, erases, hides and crops. For the rest you’d want a different tool.'],
-    ['Can I save a page as a picture?', 'Yes. Choose PNG or JPG when you save, and you get the page you’re looking at.'],
+  ])}
+      <h2>Three other free PDF editors</h2>
+      <p class="lead">This is what their own pages said on 27 December 2026. We didn’t test them, so it says nothing about how good they are.</p>
+      ${qa([
+    ['Adobe Acrobat online', 'The free version is for comments and markup. Changing text that’s already there needs Acrobat Pro, which has a 7-day trial. The file goes to Adobe’s servers, and you sign in to download it.'],
+    ['Smallpdf', 'Adding text is free. Changing text that’s already there needs Pro, also with a 7-day trial. You upload the file.'],
+    ['Sejda', 'Changes text that’s already there, with no sign-up. The free version stops at 3 tasks an hour and 200 pages or 50 MB. You upload the file, and they delete it after 2 hours. Their desktop program works without uploading.'],
+    ['This one', 'Changes text that’s already there, with no sign-up and no upload. It turns the pages you change into pictures, as described above.'],
   ])}`,
+}, {
+  slug: 'edit-text-in-blurry-photo', kind: 'image', link: 'Edit text in a blurry photo',
+  title: 'Edit text in a blurry photo and match the blur | EditAnyText',
+  description: 'Change a word in a soft photo or an old scan without it looking too sharp. The new letters get the same blur, colour and font. Real tests, and one that failed.',
+  h1: 'Edit the text in a blurry photo', choose: 'Choose a photo or scan', share: 'share.jpg', ogDescription: 'New words that are as soft as the old ones. Real tests, and one that failed.',
+  more: `<h2>Too sharp is what gives it away</h2>
+      <p class="lead">You can get the font, the size and the colour right, and the new word still looks stuck on. The photo is a little soft and your letters aren’t. So this editor measures how soft the old letters are and draws the new ones the same way.</p>
+      <div class="trio">
+        <figure>${img('bagel-before', 720, 360, 'Close-up of a printed shop notice, slightly blurry. The middle line starts with BREAD.')}<figcaption>The photo</figcaption></figure>
+        <figure>${img('bagel-sharp', 720, 360, 'The same notice. The middle line now starts with BAGEL, and it is clearly sharper than the lines around it.')}<figcaption>Right font, too sharp</figcaption></figure>
+        <figure>${img('bagel-after', 720, 360, 'The same notice. The middle line starts with BAGEL and is as soft as the lines around it.')}<figcaption>Same blur as the rest</figcaption></figure>
+      </div>
+      <p class="under">A phone photo of a notice in a supermarket. We made the middle one by turning the blur off in this same editor.</p>
+      <h2 class="gap">A bus every 6 minutes</h2>
+      <p class="lead">This timetable was photographed through a dirty window. The new number had to pick up the grey ink, the soft edges and the grain.</p>
+      <div class="pair">
+        <figure>${img('bus-before', 960, 400, 'Part of a bus timetable behind glass. One box says 60 MIN.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('bus-after', 960, 400, 'The same timetable. The box now says 6 MIN in the same lettering.')}<figcaption>After</figcaption></figure>
+      </div>
+      <h2>A scan from 1915</h2>
+      <p class="lead">A hotel menu with a fold running through the heading. The fold is still there afterwards. Look closely and the new letters are a little thinner than the old ones, and the editor said so too. It called this one a rough match.</p>
+      <div class="pair">
+        <figure>${img('menu-before', 960, 400, 'A scanned page of an old printed menu. The heading says Automobile Tourists.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('menu-after', 960, 400, 'The same page. The heading now says Submarine Tourists in a similar old typeface.')}<figcaption>After</figcaption></figure>
+      </div>
+      <h2>And one it got wrong</h2>
+      <p class="lead">Same bus stop, but this heading is faded and sits behind a reflection. The new word came out squeezed and smeared, and part of the old one was left behind. For this one you’d want a better photo.</p>
+      <div class="pair">
+        <figure>${img('glare-before', 960, 220, 'Faded red letters behind reflections. They say KEKERAPAN BAS.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('glare-after', 960, 220, 'The same heading, badly edited. The new word is smeared and overlaps what is left of the old one.')}<figcaption>After, sadly</figcaption></figure>
+      </div>
+      <h2>Getting a good result</h2>
+      ${qa([
+    ['Start with the original', 'Chat apps shrink and squash photos when you send them. If you can, use the one from the camera.'],
+    ['Check it at normal size', 'Zoomed in, everything looks wrong. Hold Before to compare it with the old one.'],
+    ['Nudge the blur', 'Tap Style and make it softer or sharper with the plus and minus next to Blur.'],
+    ['Try another font', 'If the letters have the wrong shape, no blur will hide it. The list in Style starts with the closest ones.'],
+    ['Help it find the words', 'If it misses a line, you can draw a box around it yourself.'],
+  ])}
+      <h2>Questions about blurry text</h2>
+      ${qa([
+    ['How blurry is too blurry?', 'If you can’t read it, it probably can’t either. Soft but readable is fine.'],
+    ['Can it make a blurry photo sharp?', 'No. It does the opposite, and makes new words as soft as the photo they go into.'],
+    ['Does this work on a scanned PDF?', 'Yes. A scan is a picture of a page, so it works the same way. You can save it as a PDF again. <a href="/edit-scanned-pdf">Here’s one from 1915.</a>'],
+    ['How do I know if the match is good?', 'It tells you while you type, from Exact match down to Rough match. Trust your eyes over the label. <a href="/spot-the-edit">See if yours can spot an edit.</a>'],
+    ['Does my photo get uploaded?', 'No. It’s opened, changed and saved on your own device.'],
+    ['Can I see the code?', 'Yes, it’s open source. <a href="https://github.com/vo1dfull/editanytext">It’s on GitHub.</a>'],
+  ])}
+      <p class="under">The photos on this page are free to use, from Wikimedia Commons. The notice is by Sonia and the timetable by Scottinglis.</p>`,
+}, {
+  slug: 'edit-text-in-screenshot', kind: 'image', link: 'Edit text in a screenshot',
+  title: 'Edit text in a screenshot with the same font | EditAnyText',
+  description: 'Paste a screenshot, tap the text and type something else. Same font, same size, still pixel sharp. Free, no sign-up, and the screenshot stays on your device.',
+  h1: 'Edit the text in a screenshot', choose: 'Choose a screenshot', share: 'share.jpg', ogDescription: 'Paste it, tap the text, type something else. Still pixel sharp.',
+  more: `<h2>We tried it on ourselves</h2>
+      <p class="lead">This is a screenshot of our own front page, opened in our own editor. One word was changed. Nobody touched the code.</p>
+      <div class="pair">
+        <figure>${img('self-before', 1100, 326, 'A screenshot of the EditAnyText front page. The heading says Change the words in any photo.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('self-after', 1100, 326, 'The same screenshot. The heading now says Change the words in any screenshot.')}<figcaption>After</figcaption></figure>
+      </div>
+      <h2>Ctrl+V, tap, type</h2>
+      <ol class="how">
+        <li><h3>Take it</h3><p>Win+Shift+S on Windows, Ctrl+Shift+Cmd+4 on a Mac. Both copy it for you.</p></li>
+        <li><h3>Paste it here</h3><p>Ctrl+V, or Cmd+V. On a phone, choose it from your photos.</p></li>
+        <li><h3>Tap a line</h3><p>Type the new words and watch them land in the picture.</p></li>
+        <li><h3>Copy it back</h3><p>Press Save, then Copy picture, and paste it into your slides or your chat.</p></li>
+      </ol>
+      <h2>Dark mode too</h2>
+      <p class="lead">Light letters on a dark screen work the same way. The cake on this one got an upgrade.</p>
+      <div class="pair">
+        <figure>${img('dark-before', 1100, 513, 'A dark to-do list. The last line says Pick up the cake.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('dark-after', 1100, 513, 'The same list. The last line now says Pick up a better cake.')}<figcaption>After</figcaption></figure>
+      </div>
+      <h2>What people fix this way</h2>
+      ${qa([
+    ['A typo in a slide or a guide', 'You spot it after the app has moved on and the screen can’t be captured again.'],
+    ['Example names and numbers', 'Swap a real customer’s name for a made-up one before the screenshot goes into a manual.'],
+    ['A mock-up', 'Try another button label or headline without opening the design file.'],
+    ['Something private', 'Use Hide, and pick Solid. Blurred text can sometimes be guessed back, a solid block can’t.'],
+  ])}
+      <h2>Questions about screenshots</h2>
+      ${qa([
+    ['Does it stay sharp?', 'Yes. Save it as a PNG and every pixel you didn’t touch is exactly the same as before.'],
+    ['Will it find the right font?', 'It takes the closest of 158 font families. Apple’s and Microsoft’s own screen fonts aren’t free to share, so those get a close relative. Tap Style if you’d pick another one, or <a href="/edit-text-in-image">use your own font file</a>.'],
+    ['Does the size change?', 'No. The picture comes out as wide and as tall as it went in.'],
+    ['Is the screenshot uploaded?', 'No. It’s opened, changed and saved in your browser.'],
+    ['Can I fake a chat or a payment with it?', 'Please don’t. Passing off a made-up message or receipt as real can hurt people, and it can be a crime.'],
+  ])}`,
+}, {
+  slug: 'edit-scanned-pdf', kind: 'pdf', link: 'Edit a scanned PDF',
+  title: 'Edit a scanned PDF online with the same font | EditAnyText',
+  description: 'Change the words in a scanned PDF without converting it first. Tap a line and type, and it matches the font, ink and paper. Free, and it stays on your device.',
+  h1: 'Edit the text in a scanned PDF', choose: 'Choose a scanned PDF', try: 'Try it on a PDF', share: 'share-pdf.jpg', ogDescription: 'Tap a line in a scan and type. Same font, same ink, same paper.',
+  shareAlt: 'Edit the text in a PDF. A magnifying glass over a paper notice turns the word Friday into Monday.',
+  more: `<h2>A scan has no text in it</h2>
+      <p class="lead">It’s a photo of a page inside a PDF. That’s why other programs let you click all over it and nothing happens. This one reads the photo, so you can tap a line and type over it.</p>
+      <h2 class="gap">The pond got a new name</h2>
+      <p class="lead">A hotel brochure, printed in 1915 and scanned much later. The new word has to pick up brown ink and yellow paper, not just the letters.</p>
+      <div class="pair">
+        <figure>${img('pond-before', 1000, 290, 'Lines from an old printed brochure. The first one says A drive to Glens Falls, passing historic Bloody Pond.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('pond-after', 1000, 290, 'The same lines. The first one now says passing historic Muddy Pond, in the same ink.')}<figcaption>After</figcaption></figure>
+      </div>
+      <h2>Why not convert it to Word?</h2>
+      ${qa([
+    ['Converting rebuilds the page', 'It guesses at columns, spacing and fonts, and you get a new document that looks a bit like the old one.'],
+    ['This leaves the page alone', 'Only the words you change are touched. The stamp, the fold and the coffee ring stay where they were.'],
+    ['When converting is better', 'If you need to rewrite whole paragraphs, convert it. This is for a word, a date or a line. <a href="/edit-pdf-text">The same goes for a normal PDF.</a>'],
+  ])}
+      <h2>What you get back</h2>
+      ${qa([
+    ['A PDF again', 'Same page size, same number of pages. Pages you didn’t change are copied over as they were. Bookmarks, forms and digital signatures don’t come along.'],
+    ['Words you can select', 'The pages you change get text on top that you can search and copy, even though the scan never had any.'],
+    ['No trace of the old word', 'It’s taken out of the picture, not covered with a white box.'],
+  ])}
+      <h2>Questions about scans</h2>
+      ${qa([
+    ['Do I need to run OCR first?', 'No. It reads the page by itself when you open it. That can take a few seconds.'],
+    ['The page is crooked. Does that matter?', 'No. The new words lean the same way as the old ones. A page lying on its side is fine too.'],
+    ['Can it read handwriting?', 'Not well. It’s made for printed letters.'],
+    ['What about other languages?', 'It works best with Latin letters, like English, Spanish or French.'],
+    ['Is my scan uploaded?', 'No. It never leaves your device.'],
+    ['Can I change a contract or a certificate?', 'Fix your own drafts, sure. Changing a signed or official paper to mislead someone is a crime.'],
+  ])}
+      <p class="under">The brochure is from the Fort William Henry Hotel, 1915, in the public domain, from Wikimedia Commons.</p>`,
 }]
 
-export const links = here => `<nav class="else" aria-label="More pages">${[['', 'EditAnyText'], ...PAGES.map(p => [p.slug, p.link])].filter(([s]) => s !== here).map(([s, t]) => `<a href="/${s}">${t}</a>`).join('')}</nav>`
+export const links = here => `<nav class="else" aria-label="More pages">${[['', 'EditAnyText'], ...PAGES.map(p => [p.slug, p.link]), ['spot-the-edit', 'Game: spot the edit']].filter(([s]) => s !== here).map(([s, t]) => `<a href="/${s}">${t}</a>`).join('')}</nav>`
 
 export function writePages(root) {
   const src = readFileSync(new URL('index.html', root), 'utf8').replace(/\r\n/g, '\n')

@@ -37,3 +37,9 @@ body:not([data-mode=home]):not([data-mode=start]) #front { display: none; }
 .day .shot { background: #fff; } .day .shot.typed { background: #e9e9ed; } .day .shot > i { left: 4.3%; top: 44.5%; width: 34.2%; height: 33%; }
 .else { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 56px; padding-top: 18px; border-top: .5px solid #0000002e; } .else a { color: var(--accent); text-decoration: none; font-weight: 500; min-height: 44px; display: flex; align-items: center; } @media (hover: hover) { .else a:hover { text-decoration: underline; } }
 @media (max-width: 760px) { #more dl + h2, #more .pair + h2, #more .how + h2, #more h2.gap { margin-top: 76px; } .pair { grid-template-columns: 1fr; margin-top: 36px; } .how { grid-template-columns: 1fr; gap: 26px; } .how li { display: grid; grid-template-columns: 44px 1fr; } .how li::before { grid-row: 1 / 3; font-size: 34px; margin: 0; } }
+
+/* The same line three ways: how it was, too sharp, matched */
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 48px; } .trio figure { margin: 0; } .trio img { display: block; width: 100%; height: auto; border-radius: 12px; } .trio figcaption { margin-top: 10px; font-weight: 500; }
+#more .under { margin-top: 18px; font-size: 15px; } #more dl + .under { margin-top: 40px; } #more dd a { color: var(--accent); }
+@media (max-width: 760px) { .trio { grid-template-columns: 1fr; margin-top: 36px; } }
+#more figure img { box-shadow: 0 0 0 1px #0000001a; }

@@ -5,6 +5,7 @@ import type { Pt, Quad } from '../engine/types'
 import { type Box, along, boxes } from './lines'
 import { type Pixels, sample } from './pixels'
 import { splitRuns, type Line } from './runs'
+import { unpack } from './unpack'
 
 ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, self.location.href).href, mjs: new URL(mjsUrl, self.location.href).href }
 // The reader sets aside room for 4 GB when it starts. Phones refuse that, so ask for less until the answer is yes.
@@ -22,19 +23,24 @@ let ready: Promise<void> | null = null
 
 const load = () => ready ??= (async () => {
   const s = lite ? '-tiny' : '', o: ort.InferenceSession.SessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }
-  // Sizes are known in advance, because a squeezed download doesn't say how big it really is.
-  const size: Record<string, number> = { 'det.onnx': 9880512, 'rec.onnx': 21159378, 'det-tiny.onnx': 1780590, 'rec-tiny.onnx': 4462639, wasm: 14848852 }, names = [`det${s}.onnx`, `rec${s}.onnx`, 'wasm'], total = names.reduce((n, k) => n + size[k], 0); let got = 0, told = 0
+  // Sizes are known in advance, because a squeezed download doesn't say how big it really is. The engine squeezes to a quarter, the packs hardly at all.
+  const size: Record<string, number> = { 'det.pack': 2615973, 'rec.pack': 5602105, 'det-tiny.pack': 545874, 'rec-tiny.pack': 1240161, wasm: 14848852 }, names = [`det${s}.pack`, `rec${s}.pack`, 'wasm'], heft = (n: string) => n === 'wasm' ? 0.25 : 0.8, total = names.reduce((n, k) => n + size[k] * heft(k), 0); let got = 0, told = 0
   const get = async (n: string) => {
     const r = await fetch(n === 'wasm' ? new URL(wasmUrl, self.location.href) : root + 'models/' + n); if (!r.ok || !r.body) throw new Error('Could not load the text reader')
     const parts: Uint8Array[] = [], from = r.body.getReader(); let len = 0
-    for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); len += value.length; got += value.length; const now = performance.now(); if (now - told > 120) { told = now; self.postMessage({ t: 'load', part: Math.min(0.99, got / total) }) } }
+    for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); len += value.length; got += value.length * heft(n); const now = performance.now(); if (now - told > 120) { told = now; self.postMessage({ t: 'load', part: Math.min(0.99, got / total) }) } }
     const o = new Uint8Array(len); let at = 0; for (const p of parts) { o.set(p, at); at += p.length } return o
   }
   const [d, r, w, k] = await Promise.all([...names.map(get), fetch(root + `models/dict${s}.json`).then(r => r.json())]) as [Uint8Array, Uint8Array, Uint8Array, any]
   self.postMessage({ t: 'load', part: 1 }); ort.env.wasm.wasmBinary = w.buffer as ArrayBuffer
-  det = await ort.InferenceSession.create(d, o); rec = await ort.InferenceSession.create(r, o)
+  det = await ort.InferenceSession.create(unpack(d), o); rec = await ort.InferenceSession.create(unpack(r), o)
   dict = ['', ...(k.characters ?? k), ' ']
 })().catch(e => { ready = null; throw e })
+
+/** Readings nobody waits for any more. */
+const off = new Set<number>()
+/** Lets a stop come through, and ends a reading that got one. */
+const still = async (id: number) => { await new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r() }; c.port2.postMessage(0) }); if (off.has(id)) throw new Error('stopped') }
 
 const canvas = (w: number, h: number) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d', { willReadFrequently: true })!] as const }
 
@@ -82,11 +88,12 @@ function strip(v: View, b: Box, w: number, h: number, W: number): ImageData {
 interface Area { x: number; y: number; w: number; h: number }
 const ceil32 = (v: number) => Math.max(32, Math.ceil(v / 32) * 32)
 /** Marks where there is text. Large pictures go through in overlapping tiles, put together to one map again, so no line is ever cut. */
-async function findText(v: View, R: Area, scale: number, cap: number, tell: (part: number) => void) {
+async function findText(v: View, R: Area, scale: number, cap: number, tell: (part: number) => void, go: () => Promise<void>) {
   const W = ceil32(R.w * scale), H = ceil32(R.h * scale), over = 128, m = [0.485, 0.456, 0.406], sd = [0.229, 0.224, 0.225], sx = R.w / W, sy = R.h / H
   const cuts = (n: number) => { if (n <= cap) return [[0, n, 0, n]]; const k = Math.ceil((n - over) / (cap - over)), t = Math.min(cap, ceil32((n + over * (k - 1)) / k)), at = Array.from({ length: k }, (_, i) => Math.round(i * (n - t) / (k - 1))); return at.map((a, i) => [a, t, i ? (a + at[i - 1] + t) >> 1 : 0, i < k - 1 ? (at[i + 1] + a + t) >> 1 : n]) }
   const X = cuts(W), Y = cuts(H), one = X.length * Y.length === 1; let map: Float32Array | null = one ? null : new Float32Array(W * H), done = 0
   for (const [y0, h, ya, yb] of Y) for (const [x0, w, xa, xb] of X) {
+    await go()
     const d = part(v, R.x + x0 * sx, R.y + y0 * sy, w * sx, h * sy, w, h), N = w * h, t = new Float32Array(N * 3)
     for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) t[c * N + i] = (d[i * 4 + 2 - c] / 255 - m[c]) / sd[c]
     const p = (await det.run({ [det.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, h, w]) }))[det.outputNames[0]].data as Float32Array
@@ -145,19 +152,22 @@ function upright(b: Box): Box { const q = b.q; let i = 0; for (let k = 1; k < 4;
 /** The corners of a line in the picture, for showing where it is. */
 const outline = (v: View, b: Box): Quad => { const [o, r, , d] = b.q, P = (u: number, y: number) => { const n = b.bend ? 0.5 + midOf(b, u) + (y - 0.5) * tallOf(b, u) : y; return inPicture(v, { x: o.x + (r.x - o.x) * u + (d.x - o.x) * n, y: o.y + (r.y - o.y) * u + (d.y - o.y) * n }) }; return [P(0, 0), P(1, 0), P(1, 1), P(0, 1)] }
 
-self.onmessage = async (e: MessageEvent) => {
-  const m = e.data
+let line: Promise<void> = Promise.resolve()
+self.onmessage = (e: MessageEvent) => { const m = e.data; if (m.t === 'stop') off.add(m.id); else if (m.t === 'read') line = line.then(() => work(m)); else void work(m) }
+
+async function work(m: any) {
+  let own: OffscreenCanvas | null = null; const go = () => still(m.id)
   try {
     if (m.t === 'init') { root = m.root; lite = m.lite; if (m.careful) ort.env.wasm.numThreads = 1; await load(); self.postMessage({ t: 'ready' }); return }
     if (m.t === 'read') {
-      await load()
+      await load(); await go()
       const bm = m.bitmap as ImageBitmap | Pixels; let c: Source
-      if ('px' in bm) c = bm; else { const [k, x] = canvas(bm.width, bm.height); x.fillStyle = '#fff'; x.fillRect(0, 0, bm.width, bm.height); x.drawImage(bm, 0, 0); bm.close(); c = k }
+      if ('px' in bm) c = bm; else { const [k, x] = canvas(bm.width, bm.height); x.fillStyle = '#fff'; x.fillRect(0, 0, bm.width, bm.height); x.drawImage(bm, 0, 0); bm.close(); c = own = k }
       const [fw, fh] = sizeOf(c), A: Area = m.area ?? { x: 0, y: 0, w: fw, h: fh }, big = Math.max(A.w, A.h), cap = lite ? 1280 : 1536
       let told = 0; const tell = (p: number) => { if (p > told + 0.004) { told = p; self.postMessage({ t: 'progress', id: m.id, part: Math.min(1, p) }) } }
       // Small pictures are enlarged a little, large ones shrunk only so far that tiny text survives.
       const scale = big < 640 ? Math.min(2, 960 / big) : Math.max(0.45, Math.min(1, cap * 1.6 / big)), FIND = 0.35
-      let v = viewOf(c, 0), R = A, f = await findText(v, R, scale, cap, p => tell(p * FIND)), all = linesOf(f, R), known = new Map<Box, Line | null>()
+      let v = viewOf(c, 0), R = A, f = await findText(v, R, scale, cap, p => tell(p * FIND), go), all = linesOf(f, R), known = new Map<Box, Line | null>()
       const turned = async () => { const n = new Map<Box, Line | null>(); let sure = 0, all2 = 0; for (const b of longest(all)) { const l = await readWhole(v, b); n.set(b, l); const w = l?.chars.length ?? 1; sure += (l?.conf ?? 0) * w; all2 += w } known = n; return sure / Math.max(1, all2) }
       if (all.length) {
         // A page lying on its side has nearly all its lines standing up. Which way is up only shows when reading.
@@ -165,7 +175,7 @@ self.onmessage = async (e: MessageEvent) => {
         if (side) {
           const flat = viewOf(c, 0), few = longest(all), quarter = async (r: View['r']) => { v = viewOf(c, r); all = few.map(b => upright({ ...b, q: b.q.map(p => inView(v, inPicture(flat, p))) as Quad })); return turned() }
           const a = await quarter(1), b = await quarter(3), r = a > b ? 1 : 3; v = viewOf(c, r); R = areaIn(v, A); known.clear()
-          f = await findText(v, R, scale, cap, p => tell(FIND + p * 0.15)); all = linesOf(f, R)
+          f = await findText(v, R, scale, cap, p => tell(FIND + p * 0.15), go); all = linesOf(f, R)
         } else {
           const up = await turned()
           if (up < 0.86) {
@@ -178,11 +188,13 @@ self.onmessage = async (e: MessageEvent) => {
       self.postMessage({ t: 'boxes', id: m.id, quads: all.map(b => outline(v, b)) }); self.postMessage({ t: 'found', id: m.id, n: all.length })
       let batch: ReturnType<typeof splitRuns> = [], t0 = performance.now(), got = 0; const cost = (b: Box) => Math.max(320, len(b.q[0], b.q[1]) / Math.max(1, len(b.q[0], b.q[3])) * 48), total = all.reduce((n, b) => n + cost(b), 0) || 1, from = told
       for (const d of all) {
+        await go()
         const l = known.has(d) ? known.get(d)! : await readWhole(v, d); if (l && l.conf > (l.chars.length < 2 && !/\w/.test(l.chars[0].c) ? 0.75 : 0.5)) batch.push(...splitRuns(l))
         got += cost(d); tell(from + (1 - from) * got / total)
         if (performance.now() - t0 > 150) { self.postMessage({ t: 'runs', id: m.id, runs: batch }); batch = []; t0 = performance.now() }
       }
       self.postMessage({ t: 'runs', id: m.id, runs: batch, done: true })
     }
-  } catch (err) { self.postMessage({ t: 'error', id: m.id, message: String((err as Error).message ?? err) }) }
+  } catch (err) { if (!off.has(m.id)) self.postMessage({ t: 'error', id: m.id, message: String((err as Error).message ?? err) }) }
+  finally { off.delete(m.id); if (m.bitmap && 'close' in m.bitmap) m.bitmap.close(); if (own) own.width = own.height = 0 } // a big photo takes 160 MB, so it isn't left lying around
 }

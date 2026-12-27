@@ -33,6 +33,7 @@ export class Editor {
   pending = 0 // changes that are kept but not finished yet
   private chain: Promise<unknown> = Promise.resolve()
   private opening = new Map<string, Promise<Match>>()
+  private late = new Set<Edit>() // kept, but not in the picture yet
   onchange: () => void = () => {} // panel needs a rebuild
   onsync: () => void = () => {} // only values changed
   say: (t: string, bad?: boolean) => void = () => {}
@@ -42,6 +43,13 @@ export class Editor {
   waiting: { quad: Quad; text: string }[] = [] // kept, but still being matched or drawn
   constructor(private stage: Stage, readonly input: HTMLInputElement) {
     input.addEventListener('input', () => { const e = this.cur; if (!e) return; e.text = input.value; this.draw(e); this.onsync() })
+  }
+
+  /** Another file takes over. What the last one was still waiting for is dropped, so it can't end up in this one or hold it up. */
+  swap(d: Doc) {
+    const e = this.cur; if (e) { e.dead = true; this.cur = null; this.input.blur() } for (const l of this.late) l.dead = true
+    if (this.opening.size) void engine.want('')
+    this.late.clear(); this.waiting = []; this.pending = 0; this.chain = Promise.resolve(); this.doc = d
   }
 
   /** Matches a piece of text. Safe to call early (on hover) and again later. */
@@ -248,7 +256,7 @@ export class Editor {
     const e = this.cur; if (!e) return this.chain
     if (!this.changed(e)) { this.cancel(); return this.chain }
     if (e.live) void this.draw(e)
-    const w = { quad: e.live?.box ?? e.drawn?.box ?? e.item.box, text: e.text }; this.waiting.push(w)
+    const w = { quad: e.live?.box ?? e.drawn?.box ?? e.item.box, text: e.text }; this.waiting.push(w); this.late.add(e)
     this.pending++; this.cur = null; this.input.blur(); this.onchange()
     
     return this.chain = this.chain.then(async () => {
@@ -265,21 +273,23 @@ export class Editor {
         if (e.all) {
           const twins = this.twins(e); let n = 0
           for (const t of twins) {
+            if (e.dead) return
             this.work(`Changing ${++n} of ${twins.length} more`, (n - 1) / twins.length)
             const q = e.ov.by ?? none, r1 = height(t.quad) / (height(item.quad) || 1), by = { x: q.x * r1, y: q.y * r1 }, ov: Ov = { ...e.ov, dx: by.x, dy: by.y, by } // moved only as far as its new size asks for
             try {
-              await this.open(page, t, () => true); if (ov.faceKey) await engine.refit(sidOf(page, t), ov.faceKey)
-              const near = e.along ? await this.link(page, after(page, t), () => true) : [], r = await this.paint(page, t, e.text, ov, near), q: Patch = { x: r.x, y: r.y, w: r.w, h: r.h, data: r.data }
+              await this.open(page, t, () => !e.dead); if (ov.faceKey) await engine.refit(sidOf(page, t), ov.faceKey)
+              const near = e.along ? await this.link(page, after(page, t), () => !e.dead) : [], r = await this.paint(page, t, e.text, ov, near), q: Patch = { x: r.x, y: r.y, w: r.w, h: r.h, data: r.data }
               if (q.w) { const to: Item = { ...t, text: e.text, ov, box: axes(r.box).h > height(d.box) * r1 * 2.5 ? refit(r.box, height(d.box) * r1, this.rise(e)) : r.box, under: take(page.px, page.w, q), after: q }; list.push({ patch: q }); shove(to, near, r.grow, t); swap.set(t.id, e.text.trim() ? to : null) }
-            } catch (x) { console.error(x); this.say('One of them could not be matched, it was left alone.', true) }
+            } catch (x) { if (e.dead) return; console.error(x); this.say('One of them could not be matched, it was left alone.', true) }
           }
+          if (e.dead) return
           if (n) this.say(`Changed ${list.length} places`)
         } else this.say('')
         let items = page.items.flatMap(i => swap.has(i.id) ? swap.get(i.id) ?? [] : [i]); if (e.fresh && e.text.trim()) items = [...items, next]
         this.stage.try(null)
         doc.edit(page, list, items, [...swap.keys()], item.style ? undefined : sidOf(page, item)); if (e.text.trim()) this.onland(next.box)
-      } catch (x) { console.error(x); this.stage.try(null); if (e.item.after) { this.doc.write(e.page, e.item.after); this.doc.onpaint(e.page, e.item.after) } this.say('That change could not be finished.', true) }
-    }).finally(() => { this.pending--; this.waiting = this.waiting.filter(q => q !== w); this.work(''); this.onchange() })
+      } catch (x) { if (e.dead) return; console.error(x); this.stage.try(null); if (e.item.after) { this.doc.write(e.page, e.item.after); this.doc.onpaint(e.page, e.item.after) } this.say('That change could not be finished.', true) }
+    }).finally(() => { if (e.dead) return; this.late.delete(e); this.pending--; this.waiting = this.waiting.filter(q => q !== w); this.work(''); this.onchange() })
   }
 
   cancel() {
@@ -292,16 +302,16 @@ export class Editor {
 
   /** Clears a whole piece of text, using its letter shapes so only the letters go. */
   async wipe(p: Page, i: Item) {
-    await this.finish()
+    const doc = this.doc; await this.finish(); if (this.doc !== doc) return
     this.chain = this.chain.then(async () => {
-      if (!p.items.includes(i)) return
+      if (this.doc !== doc || !p.items.includes(i)) return
       const rest = p.items.filter(q => q !== i), was = i.after
       try {
         if (i.under) this.doc.write(p, i.under)
         if (i.style) { if (i.under) this.doc.edit(p, [{ patch: i.under, was }], rest, [i.id]); return }
-        await this.open(p, i, () => true); const r = await engine.render(sidOf(p, i), '', {})
+        await this.open(p, i, () => this.doc === doc); const r = await engine.render(sidOf(p, i), '', {}); if (this.doc !== doc) return
         this.doc.edit(p, [{ patch: { x: r.x, y: r.y, w: r.w, h: r.h, data: r.data }, was }], rest, [i.id])
-      } catch (x) { if (was) this.doc.write(p, was); throw x }
+      } catch (x) { if (this.doc !== doc) return; if (was) this.doc.write(p, was); throw x }
     }).catch(x => { console.error(x); this.say('That could not be removed.', true) })
     return this.chain
   }

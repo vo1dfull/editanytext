@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>EditAnyText: change the text in any photo or PDF, same font</title>
+<title>EditAnyText: edit text in images and PDFs with the same font</title>
 <!-- The app takes its name from here. -->
 <meta name="application-name" content="EditAnyText">
-<meta name="description" content="Edit text in a photo or PDF. Tap a word, type a new one, and it matches the font, size, colour and blur. Free, no sign-up, and files stay on your device.">
+<meta name="description" content="Edit the text in an image or PDF with the same font. Tap a word, type a new one, and the size, colour and blur match too. Free, no sign-up, nothing uploaded.">
 <link rel="canonical" href="https://editanytext.in/">
 <meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -29,7 +29,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://editanytext.in/#site","name":"EditAnyText","alternateName":["Edit Any Text","editanytext.in"],"url":"https://editanytext.in/","publisher":{"@id":"https://editanytext.in/#org"}},
-{"@type":"Organization","@id":"https://editanytext.in/#org","name":"EditAnyText","url":"https://editanytext.in/","logo":"https://editanytext.in/icon-512.png"},
+{"@type":"Organization","@id":"https://editanytext.in/#org","name":"EditAnyText","url":"https://editanytext.in/","logo":"https://editanytext.in/icon-512.png","sameAs":["https://github.com/vo1dfull/editanytext"]},
 {"@type":"WebApplication","name":"EditAnyText","url":"https://editanytext.in/","image":"https://editanytext.in/share.jpg","description":"Edit text in a photo or PDF. Tap a word, type a new one, and it matches the font, size, colour and blur. Free, no sign-up, and files stay on your device.","applicationCategory":"MultimediaApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebAssembly","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 ]}
 </script>
@@ -84,9 +84,9 @@
       </ul>
       <h2>Questions</h2>
       <dl>
-        <div class="qa"><dt>How do I change the text in a picture?</dt><dd><p>Open the picture here, tap the word you want to change, and type the new one. It takes the old word out, fills in what was behind it and writes yours in the same style. Then save it.</p></dd></div>
-        <div class="qa"><dt>How do I edit a PDF without changing the font?</dt><dd><p>Open the PDF and tap a line, the same way as in a photo. When the font is stored inside the PDF, it uses that one. When it isn’t, it finds the closest match.</p><p>The pages you change are saved as sharp pictures with text you can still select. The pages you leave alone are copied as they were.</p></dd></div>
-        <div class="qa"><dt>Can I edit a scanned PDF?</dt><dd><p>Yes. A scan is really a photo of a page, so it reads the words from the picture. You don’t have to convert anything first.</p></dd></div>
+        <div class="qa"><dt>How do I change the text in a picture?</dt><dd><p>Open the picture here, tap the word you want to change, and type the new one. It takes the old word out, fills in what was behind it and writes yours in the same style. Then save it. <a href="/edit-text-in-image">More about images.</a></p></dd></div>
+        <div class="qa"><dt>How do I edit a PDF without changing the font?</dt><dd><p>Open the PDF and tap a line, the same way as in a photo. When the font is stored inside the PDF, it uses that one. When it isn’t, it finds the closest match.</p><p>The pages you change are saved as sharp pictures with text you can still select. The pages you leave alone are copied as they were. <a href="/edit-pdf-text">What else happens to a PDF.</a></p></dd></div>
+        <div class="qa"><dt>Can I edit a scanned PDF?</dt><dd><p>Yes. A scan is really a photo of a page, so it reads the words from the picture. You don’t have to convert anything first. <a href="/edit-scanned-pdf">More about scans.</a></p></dd></div>
         <div class="qa"><dt>How does it find the right font?</dt><dd><p>It compares the letters in your picture with 158 font families and takes the closest one. Then it copies the size, the colour, the thickness and how blurry the letters are.</p><p>If you’d pick a different one, tap Style. The fonts are listed with the closest first.</p></dd></div>
         <div class="qa"><dt>Is it free?</dt><dd><p>Yes. There’s no account and no watermark.</p></dd></div>
         <div class="qa"><dt>Do my photos get uploaded?</dt><dd><p>No. All the work happens in your browser, on your own phone or computer. Your files are never sent anywhere.</p></dd></div>
@@ -98,7 +98,8 @@
         <div class="qa"><dt>Can I use it on an ID or an official paper?</dt><dd><p>The card at the top is a joke and copies no real one. Changing a real ID, certificate or bill to trick someone is a crime, so don’t use it for that.</p></dd></div>
       </dl>
       <p class="end"><button class="solid big" id="again">Choose a photo or PDF</button></p>
-      <nav class="else" aria-label="More pages"><a href="/edit-text-in-image">Edit text in an image</a><a href="/edit-pdf-text">Edit the text in a PDF</a></nav>
+      <p class="under">Free and open source. <a href="https://github.com/vo1dfull/editanytext">The code is on GitHub.</a></p>
+      <nav class="else" aria-label="More pages"><a href="/edit-text-in-image">Edit text in an image</a><a href="/edit-pdf-text">Edit the text in a PDF</a><a href="/edit-text-in-screenshot">Edit text in a screenshot</a><a href="/edit-scanned-pdf">Edit a scanned PDF</a><a href="/edit-text-in-blurry-photo">Edit text in a blurry photo</a><a href="/spot-the-edit">Game: spot the edit</a></nav>
     </article>
   </div>
   <section id="deck" aria-label="Tools">
@@ -121,6 +122,10 @@
 </div>
 <input id="pick" type="file" accept="image/*,application/pdf,.pdf" hidden>
 <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<script>
+// The buttons work before the app is in. It takes them over, and opens what was picked.
+(function () { var on = function (b, i) { b = document.getElementById(b); if (b) b.onclick = function () { document.getElementById(i).click() } }; on('first', 'pick'); on('again', 'pick'); on('shoot', 'cam') })()
+</script>
 <noscript>EditAnyText needs JavaScript to work.</noscript>
 <script>
 // If the app can't start, say so instead of leaving an empty page.
@@ -128,8 +133,15 @@
   var bad = function (why) { var b = document.getElementById('boot'); if (!b) return; b.textContent = 'This browser can’t open the editor. ' + why }
   var ok = false; try { ok = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])) } catch (e) { }
   if (!ok) bad('Update it and try again. On an iPhone it needs iOS 16.4 or newer.')
-  else { addEventListener('error', function (e) { bad('Reload the page. If it keeps happening, this is why: ' + (e.message || 'part of the page did not load')) }, true); addEventListener('unhandledrejection', function (e) { bad('Reload the page. If it keeps happening, this is why: ' + (e.reason && e.reason.message || e.reason)) }) }
+  else { addEventListener('error', function (e) { if (e.target && e.target.id === 'visits') return; bad('Reload the page. If it keeps happening, this is why: ' + (e.message || 'part of the page did not load')) }, true); addEventListener('unhandledrejection', function (e) { bad('Reload the page. If it keeps happening, this is why: ' + (e.reason && e.reason.message || e.reason)) }) }
 })()
+</script>
+<script>
+// Counts the visit once the page has loaded. No cookies, and nothing about the files. Only on the real site.
+if (location.hostname === 'editanytext.in' && !navigator.webdriver) addEventListener('load', function () {
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments) }
+  var s = document.createElement('script'); s.id = 'visits'; s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.append(s)
+})
 </script>
 <script type="module" src="/src/ui/app.ts"></script>
 </body>

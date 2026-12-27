@@ -1,5 +1,5 @@
 // Collects the open fonts and the text reader model into public/.
-import fs from 'node:fs'; import path from 'node:path'
+import fs from 'node:fs'; import path from 'node:path'; import { packModel } from './pack-models.mjs'
 const root = 'node_modules/@fontsource'
 const core = new Set(`roboto inter open-sans lato noto-sans poppins nunito nunito-sans source-sans-3 ubuntu montserrat dm-sans work-sans rubik raleway manrope plus-jakarta-sans figtree outfit barlow barlow-condensed barlow-semi-condensed oswald rajdhani teko exo-2 saira saira-condensed titillium-web roboto-condensed roboto-mono jetbrains-mono fira-sans ibm-plex-sans arimo tinos cousine carlito caladea gelasio merriweather playfair-display lora pt-serif pt-sans eb-garamond noto-serif jost public-sans libre-franklin geist archivo archivo-narrow source-code-pro kanit chakra-petch`.split(' '))
 const deco = new Set(`press-start-2p vt323 silkscreen pixelify-sans jersey-10 jersey-15 jersey-20 jersey-25 tiny5 micro-5 dotgothic16 handjet luckiest-guy bangers lilita-one titan-one bungee uncial-antiqua metamorphous medievalsharp pirata-one creepster special-elite ultra sigmar-one bowlby-one pacifico dancing-script caveat permanent-marker indie-flower lobster tektur black-ops-one michroma audiowide abril-fatface kalam patrick-hand`.split(' '))
@@ -36,7 +36,7 @@ fs.writeFileSync('public/fonts/rest.pack', Buffer.concat(rest))
 fs.writeFileSync('public/fonts/fonts.json', JSON.stringify(list))
 const B = 'node_modules/@arcships/light-ocr-model-ppocrv6-small/bundle', T = 'node_modules/@arcships/light-ocr-model-ppocrv6-tiny/bundle'
 fs.rmSync('public/models', { recursive: true, force: true }); fs.mkdirSync('public/models', { recursive: true })
-for (const [a, b] of [[`${B}/det/inference.onnx`, 'det.onnx'], [`${B}/rec/inference.onnx`, 'rec.onnx'], [`${T}/det/inference.onnx`, 'det-tiny.onnx'], [`${T}/rec/inference.onnx`, 'rec-tiny.onnx'], [`${B}/rec/dictionary.json`, 'dict.json'], [`${T}/rec/dictionary.json`, 'dict-tiny.json']]) fs.copyFileSync(a, 'public/models/' + b)
+for (const [d, s] of [[B, ''], [T, '-tiny']]) { for (const m of ['det', 'rec']) packModel(`${d}/${m}/inference.onnx`, `public/models/${m}${s}.pack`); fs.copyFileSync(`${d}/rec/dictionary.json`, `public/models/dict${s}.json`) }
 fs.rmSync('public/pdf', { recursive: true, force: true }); for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) fs.cpSync('node_modules/pdfjs-dist/' + d, 'public/pdf/' + d, { recursive: true })
 const size = d => fs.readdirSync(d).reduce((s, f) => s + fs.statSync(path.join(d, f)).size, 0)
 console.log(list.length, 'families,', list.reduce((s, f) => s + f.faces.length, 0), 'faces, base pack', (off / 1e6).toFixed(1), 'MB, rest', (off2 / 1e6).toFixed(1), 'MB, fonts', (size('public/fonts') / 1e6).toFixed(1), 'MB, models', (size('public/models') / 1e6).toFixed(1), 'MB')

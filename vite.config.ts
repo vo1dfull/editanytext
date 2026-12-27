@@ -11,6 +11,6 @@ export default defineConfig({
   worker: { format: 'es' },
   server: { port: 5199, strictPort: true, headers, watch: { ignored: ['**/core/target/**', '**/dist/**', '**/public/**'] } },
   preview: { port: 5198, strictPort: true, headers },
-  build: { target: 'es2022', chunkSizeWarningLimit: 3000, rolldownOptions: { input: ['index.html', ...PAGES.map(p => p.slug + '.html')] } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 3000, rolldownOptions: { input: ['index.html', 'spot-the-edit.html', ...PAGES.map(p => p.slug + '.html')] } },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
 })

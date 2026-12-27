@@ -9,7 +9,7 @@ import { type Item, type Page, type Rect, Doc, bounds, cover, crop, height, hits
 import { Editor } from './edit'
 import { blobOf, load, loadImage, toCanvas } from './files'
 import { eraser, ready, rub } from './eraser'
-import { type Quad, type Run, engine, engineAt, read, root, small, start, wake } from './rpc'
+import { type Quad, type Run, engine, engineAt, read, root, small, start, sweep, wake } from './rpc'
 import { Sizer } from './size'
 import { ACC, DESK, INK, Stage } from './stage'
 import { bar, fx } from './wait'
@@ -62,28 +62,33 @@ const quadOf = (r: Rect): Quad => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y },
 function calm(p?: Page | null) { fx.scan(p?.state === 'reading'); fx.match(null); fx.busy(null); stage.redraw() }
 
 // Opening ------------------------------------------------------------------------
+/** Finishes the last change, but doesn't wait for ever: one that is stuck can't stand in the way. False when it isn't in the picture. */
+const kept = () => Promise.race([ed.finish().then(() => !ed.pending, () => false), new Promise<boolean>(r => setTimeout(r, 8000, false))])
+let opening = 0 // counts the files that were asked for, only the last one gets to open
 async function openFile(f: File | Blob, name = f instanceof File ? f.name : NAME + '.png') {
-  await ed.finish()
-  if (doc?.unsaved && !await dialog({ title: 'Open this instead?', body: 'Your changes to the current file are not saved yet.', yes: 'Open it', no: 'Go back' })) return
-  busyText = `Opening ${name}`; work(busyText); panel(); say(''); let gaveUp = false
+  const ok = await kept()
+  if ((doc.unsaved || (!ok && !doc.sample)) && !await dialog({ title: 'Open this instead?', body: 'Your changes to the current file are not saved yet.', yes: 'Open it', no: 'Go back' })) return
+  const n = ++opening; busyText = `Opening ${name}`; work(busyText); panel(); say(''); let gaveUp = false
   try {
-    const l = await load(f, name, async again => { const a = await dialog({ title: again ? 'That password didn’t work' : 'This PDF has a password', body: 'It is only used here, to unlock the file.', field: { type: 'password', label: 'Password' }, yes: 'Unlock' }); gaveUp = a === null; return a })
+    const l = await load(f, name, async again => { if (n !== opening) return null; const a = await dialog({ title: again ? 'That password didn’t work' : 'This PDF has a password', body: 'It is only used here, to unlock the file.', field: { type: 'password', label: 'Password' }, yes: 'Unlock' }); gaveUp = a === null; return a })
+    if (n !== opening) { l.show?.close(); l.read?.close(); return }
     const d = new Doc(name, l.kind, l.pdf ?? null, l.pdf?.pages ?? 1); use(d)
     if (l.pdf) await turnTo(0); else { const p = d.add(0, l.w, l.h, l.px!, l.jpegQ, l.copy); busyText = ''; panel(); stage.show(p, true, l.show); chrome(); void readPage(p, l.read) }
     if (l.shrunk) say('That picture is huge, so it was scaled down a little to stay quick.')
-  } catch (x) { if (!gaveUp && !/destroy|terminat/i.test(String((x as Error).message))) oops(x, /password|encrypt/i.test(String(x)) ? 'That PDF could not be unlocked.' : /PDF/i.test((x as Error).name ?? '') || /Invalid PDF/i.test(String(x)) ? 'That PDF is damaged and could not be opened.' : undefined) }
+  } catch (x) { if (n === opening && !gaveUp && !/destroy|terminat/i.test(String((x as Error).message))) oops(x, /password|encrypt/i.test(String(x)) ? 'That PDF could not be unlocked.' : /PDF/i.test((x as Error).name ?? '') || /Invalid PDF/i.test(String(x)) ? 'That PDF is damaged and could not be opened.' : undefined) }
+  if (n !== opening) return
   busyText = ''; if (doc.page?.state !== 'reading') work(''); if (doc.page) panel(); else front()
 }
 /** Back to the front page. */
 async function goHome() {
-  if (busyText) return; await ed.finish(); await ed.settled()
-  if (doc.unsaved && !await dialog({ title: 'Close without saving?', body: 'Your changes will be lost.', yes: 'Close', no: 'Keep editing' })) return
-  say(''); front()
+  if (busyText) return; const d = doc, ok = await kept()
+  if ((doc.unsaved || (!ok && !doc.sample)) && !await dialog({ title: 'Close without saving?', body: 'Your changes will be lost.', yes: 'Close', no: 'Keep editing' })) return
+  if (busyText || doc !== d) return; say(''); front() // unless another file came in meanwhile
 }
 /** The front page: nothing is open. An empty file stands in, so the rest never has to ask. */
 function front() { use(new Doc('', 'png', null, 0, true)); stage.show(null); panel() }
 function use(d: Doc) {
-  doc?.close(); doc = d; ed.doc = d; hover = null; saving = false; asking = null; frame = null; filter = ''; boxing = words = lost = false; tune = ''; whole = false; stage.scrolls = d.kind === 'pdf'
+  doc?.close(); doc = d; ed.swap(d); sizer.clear(); cleaning = false; stroke = []; eraser.tell = () => {}; hover = null; saving = false; asking = null; frame = null; filter = ''; boxing = words = lost = false; tune = ''; whole = false; stage.scrolls = d.kind === 'pdf'
   d.onpaint = (p, r) => { if (stage.page === p) { stage.paint(r); stage.redraw() } }
   d.onchange = () => { chrome(); panel() }
   if (tool !== 'text') setTool('text'); document.title = d.name ? `${d.name} · ${NAME}` : TITLE; $('file').textContent = d.name; if (working && !busyText) work(''); calm(); chrome()
@@ -104,7 +109,7 @@ async function turnTo(i: number) {
     if (d.at === i) { busyText = ''; panel(); stage.show(p) }
     if (p.items.length < 3) void readPage(p); else p.state = 'ready'
     d.trim()
-  } catch (x) { oops(x, `Page ${i + 1} could not be opened.`) }
+  } catch (x) { if (doc !== d) return; oops(x, `Page ${i + 1} could not be opened.`) }
   busyText = ''; if (doc === d && d.page?.state !== 'reading') work(''); chrome(); panel()
 }
 const clean = (n: string) => n.replace(/^[A-Z]{6}\+/, '').replace(/[-_,]/g, ' ').replace(/PSMT|MT$|PS$/g, '').replace(/([a-z])([A-Z])/g, '$1 $2').trim() || 'The PDF’s own font'
@@ -112,7 +117,7 @@ const clean = (n: string) => n.replace(/^[A-Z]{6}\+/, '').replace(/[-_,]/g, ' ')
 const item = (r: Run): Item => ({ id: uid(), quad: r.quad, orig: r.text, text: r.text, box: r.quad, ov: {}, under: null, after: null })
 const bitmap = async (p: Page) => typeof OffscreenCanvas === 'undefined' ? { px: p.px, w: p.w, h: p.h } : createImageBitmap(new ImageData(p.px as Uint8ClampedArray<ArrayBuffer>, p.w, p.h))
 async function readPage(p: Page, bits?: ImageBitmap) {
-  p.state = 'reading'; p.found = 0; p.why = ''; const mine = new Set<Item>(), seen = () => stage.page === p, label = doc.kind === 'pdf' ? 'Reading this page' : 'Reading your photo'; let got: Item[] = [], real = false
+  p.state = 'reading'; p.found = 0; p.why = ''; const d = doc, n = ++p.go, gone = () => d.pages[p.index] !== p || p.go !== n; sweep(); const mine = new Set<Item>(), seen = () => stage.page === p, label = doc.kind === 'pdf' ? 'Reading this page' : 'Reading your photo'; let got: Item[] = [], real = false
   if (seen()) { fx.scan(true); stage.redraw(); if (!busyText) work(label) }
   // Lines may sit close together, so only skip what the person has already changed or boxed.
   // Results go under whatever the person already changed while reading was still going.
@@ -120,14 +125,16 @@ async function readPage(p: Page, bits?: ImageBitmap) {
   const far = (v: number) => { if (seen()) { fx.progress(v); work(label, v) } }
   for (let go = 0; go < 2; go++) try {
     const w = p.w, H = p.h
-    await read((!go && bits) || await bitmap(p), {
+    const b = (!go && bits) || await bitmap(p); if (gone()) { if ('close' in b) b.close(); return }
+    await read(b, { gone,
       load: v => { p.load = v; if (seen()) work(v < 1 ? 'Getting ready' : label, v < 1 ? v : null) },
       progress: v => { real = true; far(v) }, boxes: q => { if (seen() && p.w === w && p.h === H) { fx.boxes(q); stage.redraw() } },
+      slow: () => { if (seen() && !busyText) say('Still working on it. A slow connection or a busy computer makes this take longer.') },
       found: n => { p.load = 1; p.found = n; if (seen() && !real) work(label, 0.05) }, runs: r => { if (p.w === w && p.h === H) { add(r); if (!real) far(p.found ? Math.min(1, got.length / p.found) : 0.1) } },
     })
-    p.state = 'ready'; break
+    if (gone()) return; p.state = 'ready'; break
   } catch (x) { // the second go starts a fresh, more careful reader, so what the first one found makes way
-    console.error(x); if (go) { p.state = 'failed'; p.why = String((x as Error).message ?? '').slice(0, 140) } else { p.items = p.items.filter(i => !mine.has(i) || ed.cur?.item === i); mine.clear(); p.found = 0 }
+    if (gone()) return; console.error(x); if (go) { p.state = 'failed'; p.why = String((x as Error).message ?? '').slice(0, 140) } else { p.items = p.items.filter(i => !mine.has(i) || ed.cur?.item === i); mine.clear(); p.found = 0 }
   }
   if (seen()) { fx.scan(false); stage.redraw(); if (!busyText) work('') } panelIdle()
 }
@@ -175,9 +182,9 @@ function addAt(p: Pt) {
   const n = ed.cur; if (touch()) setTimeout(() => { if (ed.cur === n) stage.reveal(box, 24) }, 320)
 }
 async function boxed(r: Rect) {
-  const p = doc.page; boxing = false; if (r.w < 4 || r.h < 4) return
+  const d = doc, p = d.page; boxing = false; if (r.w < 4 || r.h < 4) return
   const m = Math.round(r.h * 0.35) + 4, area = clampRect({ x: r.x - m, y: r.y - m }, { x: r.x + r.w + m, y: r.y + r.h + m }, p); work('Reading that part'); fx.busy(quadOf(r)); stage.redraw()
-  const got: Run[] = []; try { await read(await bitmap(p), { runs: q => got.push(...q) }, area) } catch (x) { console.error(x) }
+  const got: Run[] = []; try { await read(await bitmap(p), { runs: q => got.push(...q), gone: () => d.pages[p.index] !== p }, area) } catch (x) { console.error(x) }
   if (doc?.page === p) { rest(); fx.busy(null) }
   const mine = got.filter(g => { const b = bounds(g.quad); return b.x + b.w / 2 > r.x && b.x + b.w / 2 < r.x + r.w && b.y + b.h / 2 > r.y && b.y + b.h / 2 < r.y + r.h }).map(item)
   if (!doc || doc.page !== p) return
@@ -192,7 +199,7 @@ function wipe2(i: Item) {
   const q = i.box, was = brush, h = height(q), mid = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); brush = h * stage.s; const done = clean2([mid(q[0], q[3]), mid(q[1], q[2])]); brush = was; return done
 }
 async function clean2(pts: Pt[]) {
-  const p = doc.page, r = brush / stage.s / 2, xs = pts.map(q => q.x), ys = pts.map(q => q.y), at = (x: number, y: number) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[i + 1] ?? a, u = b.x - a.x, v = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * u + (y - a.y) * v) / (u * u + v * v || 1))); if (Math.hypot(a.x + u * t - x, a.y + v * t - y) <= r) return true } return false }
+  const own = doc, p = own.page, r = brush / stage.s / 2, xs = pts.map(q => q.x), ys = pts.map(q => q.y), at = (x: number, y: number) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[i + 1] ?? a, u = b.x - a.x, v = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * u + (y - a.y) * v) / (u * u + v * v || 1))); if (Math.hypot(a.x + u * t - x, a.y + v * t - y) <= r) return true } return false }
   // Nobody rubs exactly over a word. The words that were meant go from top to bottom, the ones that only got touched along the way stay whole.
   const more: Quad[] = [], less: Quad[] = [], core: Quad[] = [], X0 = Math.min(...xs) - r, Y0 = Math.min(...ys) - r, area = { x: X0, y: Y0, w: Math.max(...xs) + r - X0, h: Math.max(...ys) + r - Y0 }, near: { n: number; h: number; on(u: number, v: number): Pt; part: number[] }[] = []; let best = 0
   for (const i of p.items) {
@@ -220,8 +227,9 @@ async function clean2(pts: Pt[]) {
     gaps(m, a.w, a.h, r, less.map(q => bounds(q.map(z => ({ x: z.x - a.x, y: z.y - a.y })) as Quad)))
     const patch = await rub(p.id, m, a.x, a.y, a.w, a.h, p.items.map(i => i.box))
     const gone = (i: Item) => { const b = bounds(i.box); let n = 0, k = 0; for (let v = 0.1; v < 1; v += 0.2) for (let u = 0.02; u < 1; u += 0.04) { const X = Math.floor(b.x + b.w * u - a.x), Y = Math.floor(b.y + b.h * v - a.y); n++; if (X >= 0 && Y >= 0 && X < a.w && Y < a.h && m[Y * a.w + X]) k++ } return k / n > 0.5 }
-    if (patch.w) doc.edit(p, [{ patch }], p.items.filter(i => !gone(i)))
-  } catch (x) { oops(x, 'That could not be cleaned up.') }
+    if (patch.w && doc === own) doc.edit(p, [{ patch }], p.items.filter(i => !gone(i)))
+  } catch (x) { if (doc === own) oops(x, 'That could not be cleaned up.') }
+  if (doc !== own) return
   eraser.tell = () => {}; cleaning = false; stroke = []; fx.busy(null); rest(); stage.redraw()
 }
 /** Narrow slits left between two strokes of a scribble were meant to go as well. `less` are words that stay. */
@@ -303,9 +311,9 @@ stage.hands = {
     if (g === 'size' && !sizer.up() && ed.cur && sizer.twice(p, e.timeStamp)) sizer.nudge(0) // two taps on the border bring the old size back
     if (g) return
     if (picking) { picking = false; const pg = doc.page, x = Math.floor(p.x), y = Math.floor(p.y); if (x >= 0 && y >= 0 && x < pg.w && y < pg.h) { const i = (y * pg.w + x) * 4, c = [pg.px[i], pg.px[i + 1], pg.px[i + 2]] as [number, number, number]; if (ed.cur) ed.set({ fill: c }); else hideColor = hex(c) } panel(); if (ed.cur) ed.input.focus({ preventScroll: true }); return }
-    if (tool === 'erase' && stroke.length) { const far = stroke.some(q => Math.hypot(q.x - stroke[0].x, q.y - stroke[0].y) * stage.s > 5), i = !far && find(p, e.pointerType === 'touch'); if (i) { stroke = []; cleaning = true; fx.busy(i.box); work('Erasing'); stage.redraw(); void (i.under || i.style || eraser.state === 'none' ? ed.wipe(doc.page, i) : ed.finish().then(() => wipe2(i))).then(() => { cleaning = false; fx.busy(null); rest(); stage.redraw() }) } else void clean2(stroke); return }
+    if (tool === 'erase' && stroke.length) { const far = stroke.some(q => Math.hypot(q.x - stroke[0].x, q.y - stroke[0].y) * stage.s > 5), i = !far && find(p, e.pointerType === 'touch'); if (i) { stroke = []; cleaning = true; fx.busy(i.box); work('Erasing'); stage.redraw(); const d = doc; void (i.under || i.style || eraser.state === 'none' ? ed.wipe(doc.page, i) : ed.finish().then(() => { if (doc === d) return wipe2(i) })).then(() => { if (doc !== d) return; cleaning = false; fx.busy(null); rest(); stage.redraw() }) } else void clean2(stroke); return }
     if (tool === 'crop') { handle = ''; panel(); return }
-    if (drag) { const r = drag; drag = null; if (tool === 'hide') hideArea(r); else if (Math.max(r.w, r.h) * stage.s > 8) void ed.finish().then(() => boxed(r)); else { this.tap(p, e) } stage.redraw() }
+    if (drag) { const r = drag; drag = null; if (tool === 'hide') hideArea(r); else if (Math.max(r.w, r.h) * stage.s > 8) { const d = doc; void ed.finish().then(() => { if (doc === d) void boxed(r) }) } else { this.tap(p, e) } stage.redraw() }
   },
   tap(p, e) {
     if (busyText || !doc.page) return
@@ -639,7 +647,7 @@ $('undo').onclick = () => void step(true); $('redo').onclick = () => void step(f
 // Someone reaching for a file will need the text reader in a moment, so it starts now.
 document.addEventListener('pointerover', e => { if ((e.target as HTMLElement).closest?.('#choose button')) wake() }); $('first').addEventListener('focus', wake)
 $('save').onclick = () => void openSave()
-$('mark').onclick = () => void dialog({ title: NAME, body: 'Changes the words in a photo or PDF and keeps the same font, size, colour and blur. It all happens on this device. Nothing is sent anywhere.', small: `${about()}`, yes: 'OK', no: false })
+$('mark').onclick = () => void dialog({ title: NAME, body: 'Changes the words in a photo or PDF and keeps the same font, size, colour and blur. It all happens on this device. Your files are never sent anywhere.', small: `${about()}`, yes: 'OK', no: false })
 /** What this browser can do, handy when something goes wrong on a phone. */
 const about = () => [engineAt() === 'page' ? 'drawing in the page' : engineAt() ? 'drawing in the background' : 'still starting', self.crossOriginIsolated ? 'reader on several cores' : 'reader on one core', doc?.page?.why].filter(Boolean).join(', ') + '.'
 const cmp = $('compare'); cmp.onpointerdown = e => { cmp.setPointerCapture(e.pointerId); peek(true) }; cmp.onpointerup = cmp.onpointercancel = cmp.onblur = () => peek(false); cmp.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); peek(true) } }; cmp.onkeyup = () => peek(false); cmp.oncontextmenu = e => e.preventDefault()
@@ -714,9 +722,9 @@ function film(on: boolean, still: boolean) {
 page1.addEventListener('scroll', () => $('app').classList.toggle('down', page1.scrollTop > 8), { passive: true })
 $('next').onclick = () => $('more').scrollIntoView({ behavior: calmly.matches ? 'auto' : 'smooth' }); $('again').onclick = () => $('first').click()
 $('try').onclick = $('film').onclick = async () => {
-  if (!reel || busyText) return; const u = reel.photo; busyText = 'Getting the photo'; work(busyText); wake()
-  try { const r = await fetch(u); if (!r.ok) throw Error(String(r.status)); const b = await r.blob(); busyText = ''; await openFile(b, /pdf/.test(b.type) ? 'lift notice.pdf' : 'sample photo.' + (/png|webp/.exec(b.type)?.[0] ?? 'jpg')) }
-  catch (x) { busyText = ''; work(''); panel(); oops(x, 'The photo did not load, but you can still choose your own.') }
+  if (!reel || busyText) return; const u = reel.photo, n = opening; busyText = 'Getting the photo'; work(busyText); wake()
+  try { const r = await fetch(u); if (!r.ok) throw Error(String(r.status)); const b = await r.blob(); if (n !== opening) return; busyText = ''; await openFile(b, /pdf/.test(b.type) ? 'lift notice.pdf' : 'sample photo.' + (/png|webp/.exec(b.type)?.[0] ?? 'jpg')) }
+  catch (x) { if (n !== opening) return; busyText = ''; work(''); panel(); oops(x, 'The photo did not load, but you can still choose your own.') }
 }
 /** The old sample, already read, for the tests: open the page with ?sample. */
 async function sample() {
@@ -726,5 +734,11 @@ async function sample() {
 front(); if (new URLSearchParams(location.search).has('sample')) void sample().catch(oops)
 // Everything that takes a while to load starts quietly once the page is up, so the first tap is quick.
 const idle = (f: () => void) => 'requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 400)
-document.fonts.ready.then(() => idle(() => start().then(() => setTimeout(wake, 600), x => oops(x, 'The fonts did not load. Check your connection and reload.'))))
+// A tab nobody is looking at waits until someone does, and one on a small machine until a photo is on its way.
+const looked = new Promise<void>(r => { const f = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', f); r() }; document.addEventListener('visibilitychange', f); f() }), modest = ((navigator as any).deviceMemory ?? 8) < 3
+void Promise.all([document.fonts.ready, looked]).then(() => idle(() => { if (!modest) wake(); start().catch(x => oops(x, 'The fonts did not load. Check your connection and reload.')) }))
+// After an update an old tab asks for parts that are gone.
+addEventListener('vite:preloadError', () => say('The site was just updated. Reload the page.', true))
+// A file that was picked before all this was here.
+for (const id of ['pick', 'cam']) if ($<HTMLInputElement>(id).files?.length) { $(id).dispatchEvent(new Event('change')); break }
 if (import.meta.env.DEV) Object.assign(window, { pasteup: { get doc() { return doc }, ed, stage, sizer, grip, openFile, sidOf, rubAt: (pts: Pt[], w: number) => { brush = w * stage.s; return clean2(pts) }, tapAt: (i: Item, old: number) => old ? ed.wipe(doc.page, i) : wipe2(i) } })
