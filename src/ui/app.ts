@@ -593,7 +593,7 @@ async function make(k: Kind): Promise<Blob> {
   if (k !== 'pdf') { if (p.w * p.h * scale * scale > (small ? 1.6e7 : 1.2e8)) throw new Error('That size is too big for this browser. Try Same.'); return blobOf(canv(p, scale, k === 'jpg' ? '#fff' : undefined), k === 'jpg' ? 'image/jpeg' : 'image/' + k, k === 'png' ? undefined : quality / 100) }
   const ps = doc.pages.filter((q): q is Page => !!q && (doc.kind !== 'pdf' || q.dirty > 0))
   if (doc.pdf && !ps.length) return new Blob([doc.pdf.bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' })
-  const list: Edited[] = ps.map(q => ({ index: q.index, canvas: canv(q, 1, '#fff'), texts: q.items.map(i => ({ quad: i.box, text: i.text })), resized: q.resized }))
+  const list: Edited[] = ps.map(q => ({ index: q.index, canvas: canv(q, 1, '#fff'), texts: q.items.map(i => ({ quad: i.box, text: i.text })), resized: q.resized, touched: q.touched }))
   return new Blob([await (await import('../pdf')).writePdf(doc.pdf?.bytes ?? null, list, doc.pages.length, doc.pdf?.password) as Uint8Array<ArrayBuffer>], { type: 'application/pdf' })
 }
 async function save(how: 'file' | 'copy' | 'share') {
