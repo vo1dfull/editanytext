@@ -71,7 +71,7 @@ async function openFile(f: File | Blob, name = f instanceof File ? f.name : NAME
   const n = ++opening; busyText = `Opening ${name}`; work(busyText); panel(); say(''); let gaveUp = false
   try {
     const l = await load(f, name, async again => { if (n !== opening) return null; const a = await dialog({ title: again ? 'That password didn’t work' : 'This PDF has a password', body: 'It is only used here, to unlock the file.', field: { type: 'password', label: 'Password' }, yes: 'Unlock' }); gaveUp = a === null; return a })
-    if (n !== opening) { l.show?.close(); l.read?.close(); return }
+    if (n !== opening) { l.show?.close(); l.read?.close(); l.pdf?.close(); return }
     const d = new Doc(name, l.kind, l.pdf ?? null, l.pdf?.pages ?? 1); use(d)
     if (l.pdf) await turnTo(0); else { const p = d.add(0, l.w, l.h, l.px!, l.jpegQ, l.copy); busyText = ''; panel(); stage.show(p, true, l.show); chrome(); void readPage(p, l.read) }
     if (l.shrunk) say('That picture is huge, so it was scaled down a little to stay quick.')

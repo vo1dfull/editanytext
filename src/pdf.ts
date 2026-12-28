@@ -11,6 +11,8 @@ export interface PdfPage { canvas: HTMLCanvasElement; texts: PdfText[]; fonts: P
 export class PdfFile {
   private constructor(private doc: pdfjs.PDFDocumentProxy, readonly bytes: Uint8Array, private uid: string, readonly password: string) {}
   get pages() { return this.doc.numPages }
+  /** Lets go of the memory. Pages can't be drawn after this, saving still works. */
+  close() { void this.doc.loadingTask.destroy().catch(() => {}) }
 
   static async open(bytes: Uint8Array, askPassword: (again: boolean) => Promise<string | null>) {
     const root = new URL('./pdf/', document.baseURI).href

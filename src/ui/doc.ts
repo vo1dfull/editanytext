@@ -87,7 +87,7 @@ export class Doc {
     while (idle.length > keep) this.drop(idle.shift()!)
   }
   drop(p: Page) { this.pages[p.index] = null; this.forget(p, null); void engine.dropPage(p.id); sweep() }
-  close() { this.spare = null; for (const p of this.pages) if (p) this.drop(p); this.past = []; this.next = [] }
+  close() { this.spare = null; for (const p of this.pages) if (p) this.drop(p); this.past = []; this.next = []; this.pdf?.close() }
 
   /** Closes matches whose surroundings have changed. */
   forget(p: Page, r: Rect | null, except?: string) {
