@@ -44,3 +44,8 @@ body:not([data-mode=home]):not([data-mode=start]) #front { display: none; }
 @media (max-width: 760px) { .trio { grid-template-columns: 1fr; margin-top: 36px; } }
 #more figure img { box-shadow: 0 0 0 1px #0000001a; }
 .lead a, .under a { color: var(--accent); }
+
+/* Ways to do the same thing, next to each other */
+.wide { overflow-x: auto; margin-top: 44px; } .wide table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 17px; line-height: 1.4; } .wide :is(th, td) { text-align: left; vertical-align: top; padding: 18px 20px 18px 0; font-weight: 400; color: var(--soft); } .wide tbody tr { border-top: .5px solid #0000002e; } .wide th { font-weight: 600; color: inherit; } .wide td:nth-child(2) { color: var(--accent); font-weight: 500; }
+@media (max-width: 760px) { .wide tbody th, .wide thead th:first-child { position: sticky; left: 0; background: #f5f5f7; } }
+.wide + .under { margin-top: 18px; }

@@ -311,6 +311,51 @@ export const PAGES = [{
     ['Does it leave a watermark?', 'No, and there’s no account and no limit.'],
   ])}`,
 }, {
+  slug: 'change-text-in-image-without-photoshop', kind: 'image', link: 'Without Photoshop',
+  title: 'Change text in an image without Photoshop | EditAnyText',
+  description: 'Four ways to change the words in a JPG or PNG: this editor, Photopea, Photoshop and AI picture tools. What each one does with the font, and when to use which.',
+  h1: 'Change text in an image without Photoshop', choose: 'Choose an image', share: 'share.jpg', ogDescription: 'Four ways to do it, and when each one is the right one.',
+  more: `<h2>The hard part is the font</h2>
+      <p class="lead">Covering up old words is easy. Making the new ones look like they were always there takes the same font, size, colour and softness. That’s the part this editor does for you.</p>
+      <div class="pair">
+        <figure>${img('menu-before', 960, 400, 'A scanned page of an old printed menu. The heading says Automobile Tourists.')}<figcaption>Before</figcaption></figure>
+        <figure>${img('menu-after', 960, 400, 'The same page. The heading now says Submarine Tourists in a similar old typeface.')}<figcaption>After</figcaption></figure>
+      </div>
+      <h2>Four ways to do it</h2>
+      <div class="wide"><table>
+        <thead><tr><th></th><th scope="col">This editor</th><th scope="col">Photopea</th><th scope="col">Photoshop</th><th scope="col">AI picture tools</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">The old words</th><td>Taken out for you</td><td>You paint over them</td><td>You remove them, with stronger tools</td><td>The picture is drawn again</td></tr>
+          <tr><th scope="row">The font</th><td>The closest of 158 families, found for you</td><td>You pick it</td><td>It can suggest some, you pick</td><td>Drawn to look similar</td></tr>
+          <tr><th scope="row">The rest of the picture</th><td>Stays as it was</td><td>Stays as it was</td><td>Stays as it was</td><td>Can change, so look closely</td></tr>
+          <tr><th scope="row">Price</th><td>Free</td><td>Free</td><td>Subscription, with a 7-day trial</td><td>Depends on the tool</td></tr>
+          <tr><th scope="row">Best for</th><td>A few words, quickly</td><td>Full control, for free</td><td>Big or difficult jobs</td><td>A new look</td></tr>
+        </tbody>
+      </table></div>
+      <p class="under">Checked on 28 December 2026 against <a href="https://www.photopea.com/tuts/change-text-in-image-online/">Photopea’s own guide</a> and <a href="https://www.adobe.com/products/photoshop/plans.html">Adobe’s plans page</a>.</p>
+      <h2 class="gap">When another tool is better</h2>
+      ${qa([
+    ['Hand-drawn or curved lettering', 'This editor looks for a real font on a fairly straight line. For a logo bent around a circle, use Photopea or Photoshop.'],
+    ['You need layers', 'Here you get a finished picture back. If somebody has to keep working on it, make it in Photopea or Photoshop.'],
+    ['You still have the design file', 'Open that and change it there. It’ll always beat editing a JPG.'],
+    ['The whole picture should change', 'That’s what the AI tools are for.'],
+  ])}
+      <h2>How to do it by hand in Photopea</h2>
+      <ol class="how">
+        <li><h3>Cover the old words</h3><p>On a plain colour, hold Alt, click the background with the Brush, then paint. On grass or sand use the Healing Brush.</p></li>
+        <li><h3>Find the font</h3><p>Compare a few letters closely. The a, g and R usually give it away.</p></li>
+        <li><h3>Type the new ones</h3><p>Use the Type tool, then set the font, size and colour until it fits.</p></li>
+        <li><h3>Soften it</h3><p>New letters are often too sharp. A tiny blur makes them sit in the photo.</p></li>
+      </ol>
+      <h2 class="gap">Questions</h2>
+      ${qa([
+    ['Is it free?', 'Yes, with no account, no watermark and no limit.'],
+    ['Is my picture uploaded?', 'No. <a href="/privacy">It stays on your device, and you can check that yourself.</a>'],
+    ['What if it doesn’t have my font?', 'It takes the closest one and tells you how close it is. You can pick another from the list.'],
+    ['Can I do it on my phone?', 'Yes, in the browser. There’s nothing to install.'],
+    ['Does it work on a PDF?', '<a href="/edit-pdf-text">Yes, scanned ones too.</a>'],
+  ])}`,
+}, {
   slug: 'privacy', kind: 'image', link: 'Privacy',
   title: 'Privacy: your files stay on your device | EditAnyText',
   description: 'Your photos and PDFs are opened, read and changed in your own browser and never sent to us. What the site does count, and how to check it yourself.',
