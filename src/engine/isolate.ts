@@ -93,6 +93,12 @@ export function isolate(I: Float32Array, w: number, h: number, q: Quad): Alone {
       const seg: number[] = []; let longest = 0; for (let x = l, run = 0; x <= r; x++) { if (ink[main * w + x]) { seg.push(D[main * w + x]); longest = Math.max(longest, ++run) } else run = 0 }
       const mid2 = seg.slice().sort((p, s) => p - s)[seg.length >> 1], even = seg.filter(v => Math.abs(v - mid2) < Math.max(10, mid2 * 0.12)).length / seg.length, low = main > cy + H * 0.2
       if (even < 0.86 || (low ? longest < H * 0.8 : longest < (x1 - x0) * 0.9)) continue
+      // The flat feet of heavy letters line up as well. A real line carries on through the gaps between the letters, feet stop there.
+      if (low) {
+        const y2 = Math.max(0, Math.round(cy - H * 0.5)); let gaps = 0, filled = 0, stood = 0
+        for (let x = Math.max(l, x0); x <= Math.min(r, x1 - 1); x++) { let v = 0; for (let y = y2; y < top - 1; y++) v = Math.max(v, D[y * w + x]); if (v < mid2 * 0.5) { gaps++; if (D[main * w + x] > mid2 * 0.75) filled++ } if (top > 1 && D[(top - 2) * w + x] > mid2 * 0.5) stood++ }
+        if (gaps >= 2 ? filled < gaps * 0.6 : stood > (r - l + 1) * 0.35) continue
+      }
       const own = l > x0 - H * 0.45 && r < x1 + H * 0.45 && l > 0 && r < w - 1
       // Where a letter runs through the line, leave its pixels alone.
       const cross = (x: number) => top > 0 && bot < h - 1 && !!ink[(top - 1) * w + x] && !!ink[(bot + 1) * w + x], mask = new Uint8Array(n), val: number[][] = [[], [], []]
