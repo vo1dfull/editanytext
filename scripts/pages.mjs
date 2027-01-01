@@ -257,6 +257,13 @@ export const PAGES = [{
         <li><h3>Go to Fonts</h3><p>You’ll see the name of every font the file uses.</p></li>
         <li><h3>Read the brackets</h3><p>“Embedded Subset” usually means only some letters are inside. Nothing about embedding means the font isn’t in there.</p></li>
       </ol>
+      <h2>“No available system font” in Acrobat</h2>
+      <p class="lead">The whole message is “All or part of the selection has no available system font. You cannot add or delete text using the currently selected font.” It means Acrobat can’t find that font on your computer. Having it inside the PDF isn’t enough.</p>
+      ${qa([
+    ['Get the font', 'Look up its name in the Fonts list above, install it, then close the PDF and open it again.'],
+    ['Or pick another one', 'Select the text and choose a font you do have. Acrobat will let you type, but the words will look different from the rest.'],
+    ['Or change it here', 'Nothing has to be installed. It compares the old words with 158 font families and takes the closest, often the very same one.'],
+  ])}
       <h2>How to keep the same font</h2>
       ${qa([
     ['Change the original', 'If you still have the Word or InDesign file, fix it there and export it again. Nothing beats that.'],
@@ -278,7 +285,7 @@ export const PAGES = [{
 }, {
   slug: 'fix-typo-in-image', kind: 'image', link: 'Fix a typo in a flyer or picture',
   title: 'Fix a typo in an image when you only have the JPG | EditAnyText',
-  description: 'Spotted a typo after the flyer was made? Tap the word and type it right. It keeps the same font, size and colour, and the fix doesn’t show. Free, no sign-up.',
+  description: 'A typo on the flyer, or the date has changed? Tap the line and type it right. It keeps the same font, size and colour, and the fix doesn’t show. Free, no sign-up.',
   h1: 'Fix a typo in a picture', choose: 'Choose the picture', share: 'share.jpg', ogDescription: 'You only have the JPG and there’s a typo in it. Tap the word, type it right.',
   more: `<h2>There’s always one</h2>
       <p class="lead">The flyer is done, the design file is gone, and now somebody points at the date. We made this one to try it. It was saved as an ordinary JPG, and the editor worked out the font by itself.</p>
@@ -293,7 +300,14 @@ export const PAGES = [{
         <li><h3>Hold Before</h3><p>It flips back to the old picture, so you can see that nothing else moved.</p></li>
         <li><h3>Save</h3><p>Same width, same height. Pick PNG if it’s going to a printer.</p></li>
       </ol>
-      <h2>Small mistakes this is good for</h2>
+      <h2>Change the date on a flyer</h2>
+      <p class="lead">Same thing. Now the sale is on Sunday, and it starts later. Tap the line with the date, type the new one, and send the flyer out again.</p>
+      <div class="pair">
+        <figure>${img('flyer-after', 1100, 640, 'The yard sale flyer. It says Saturday, 9 to 2.')}<figcaption>Saturday, 9 to 2</figcaption></figure>
+        <figure>${img('flyer-sunday', 1100, 640, 'The same flyer with a new date. It says Sunday, 10 to 4, in the same bold letters.')}<figcaption>Sunday, 10 to 4</figcaption></figure>
+      </div>
+      <p class="under">Check the weekday against the calendar before you send it, and look for the date in a second place on the flyer.</p>
+      <h2 class="gap">Small mistakes this is good for</h2>
       ${qa([
     ['Swapped or missing letters', 'The easiest kind. The line stays about as long as it was, so it sits exactly where the old one did.'],
     ['A wrong time, price or phone number', 'Digits work like letters. <a href="/edit-text-in-image">There are more examples here.</a>'],
@@ -307,8 +321,50 @@ export const PAGES = [{
     ['Will people see that it was changed?', 'On a flyer like the one above, no. With an unusual font it takes the closest of 158 font families, and the editor tells you how close that is.'],
     ['It’s already printed. Can I use a photo of it?', 'Yes, take one straight on and in even light. <a href="/edit-text-in-blurry-photo">If it comes out soft, the new letters get the same blur.</a>'],
     ['Does it check my spelling?', 'No. It changes what you type, so read it twice.'],
+    ['An AI made the picture. Does that matter?', 'The letters can be a bit odd. <a href="/fix-text-in-ai-image">Here’s how that goes, with a real one.</a>'],
     ['Can I do it on my phone?', 'Yes, in the browser. There’s nothing to install.'],
     ['Does it leave a watermark?', 'No, and there’s no account and no limit.'],
+  ])}`,
+}, {
+  slug: 'fix-text-in-ai-image', kind: 'image', link: 'Fix the text in an AI picture',
+  title: 'Fix misspelled text in an AI generated image | EditAnyText',
+  description: 'The AI picture is right but a word in it is spelled wrong? Tap the word and type it properly. The rest of the picture stays exactly as it is. Free, no sign-up.',
+  h1: 'Fix the text in an AI picture', choose: 'Choose the picture', share: 'share.jpg', ogDescription: 'The picture is right, the spelling isn’t. Change only the word.',
+  more: `<h2>The worm is perfect. The spelling isn’t</h2>
+      <p class="lead">An AI made this poster, and nearly got the line under the title right. Asking it again can give you a different worm. So we changed the one word and left the picture alone.</p>
+      <div class="pair">
+        <figure>${img('worm-before', 640, 380, 'An AI made poster of a worm with glasses. The line under the title says Liiterary instead of Literary.')}<figcaption>What the AI wrote</figcaption></figure>
+        <figure>${img('worm-after', 640, 380, 'The same poster. The line now says A Mythical Literary Worm, spelled correctly in a similar old typeface.')}<figcaption>After changing the word</figcaption></figure>
+      </div>
+      <p class="under">The first try came out too pale. Tapping “See others” under the text box fixed it. The poster is <a href="https://commons.wikimedia.org/wiki/File:VermisScriptor.jpg">VermisScriptor on Wikimedia Commons</a>, public domain.</p>
+      <h2 class="gap">How to fix yours</h2>
+      <ol class="how">
+        <li><h3>Download the picture</h3><p>Save the full size one from the AI tool. A screenshot of it is smaller and softer.</p></li>
+        <li><h3>Tap the wrong word</h3><p>The line opens with what the editor could read. With odd letters it may read them wrong too.</p></li>
+        <li><h3>Type it right</h3><p>It looks for the closest font and copies the size, colour and softness.</p></li>
+        <li><h3>Look closely, then save</h3><p>Hold Before to compare. If the letters look off, tap See others or Style.</p></li>
+      </ol>
+      <h2>What it can’t rescue</h2>
+      <p class="lead">The same poster has a block of tiny text that isn’t words at all. We typed a real sentence over the first line, and it came out thick and smudged. There was no real lettering there to copy.</p>
+      <div class="pair">
+        <figure>${img('gibberish-before', 500, 260, 'A block of tiny made up text above an open book. None of it is real words.')}<figcaption>Not really letters</figcaption></figure>
+        <figure>${img('gibberish-after', 500, 260, 'The same block. The first line now says Every worm was once a very small worm, in thick smudged letters that don’t match.')}<figcaption>A bad result</figcaption></figure>
+      </div>
+      <p class="under">For text like this, use Erase to clear the whole block, then Add to write your own.</p>
+      <h2 class="gap">Fix it here, or ask the AI again?</h2>
+      ${qa([
+    ['One or two wrong words', 'Fix them here. Nothing else in the picture can change, because nothing else is drawn again.'],
+    ['You want a different picture anyway', 'Ask again, and put the exact words in quotes. Check the small text every time.'],
+    ['The letters are part of the drawing', 'Glowing, melting or bent lettering is hard to match here. Try the AI tool’s own edit, then compare the rest of the picture.'],
+    ['There’s a lot of text', 'Ask for the picture without any words, then add them yourself. It’s quicker than fixing ten lines.'],
+  ])}
+      <h2>Questions about AI pictures</h2>
+      ${qa([
+    ['Does it work with pictures from ChatGPT, Gemini or Midjourney?', 'Yes. It only needs the file, so it doesn’t matter what made it. JPG, PNG and WebP all work.'],
+    ['Will it find the exact font?', 'Often there isn’t one. The AI draws letters that look like a font, so two of the same letter can differ. You get the closest of 158 font families, and the editor says how close it is.'],
+    ['Does this use AI too?', 'Small models on your own device find the text and fill in what was behind it. The new letters come from a real font, so they’re spelled the way you type them.'],
+    ['Is my picture uploaded?', 'No. <a href="/privacy">It stays on your device, and you can check that yourself.</a>'],
+    ['Is it free?', 'Yes, with no account, no watermark and no limit.'],
   ])}`,
 }, {
   slug: 'change-text-in-image-without-photoshop', kind: 'image', link: 'Without Photoshop',

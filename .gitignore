@@ -12,6 +12,7 @@ shots
 /edit-scanned-pdf.html
 /pdf-font-changes.html
 /fix-typo-in-image.html
+/fix-text-in-ai-image.html
 /change-text-in-image-without-photoshop.html
 /privacy.html
 .env*
