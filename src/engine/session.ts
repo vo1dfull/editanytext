@@ -77,13 +77,15 @@ export class Session {
 
   constructor(private page: Page, readonly quad: Quad, readonly text: string, private book: FontBook) {}
 
-  async open(prefer: Face[], tick?: (t: string) => Promise<void> | void, report?: (part: number, stage: string) => void) {
+  /** True when there was no time to try everything, so looking longer may find something closer. */
+  hurried = false
+  async open(prefer: Face[], tick?: (t: string) => Promise<void> | void, report?: (part: number, stage: string) => void, total = halt.total) {
     if (!isPhoto(this.page, this.quad)) return this.plain(prefer, tick, report)
-    try { return await this.photo(prefer, tick, report) } finally { halt.at = Infinity }
+    const t0 = performance.now(); try { return await this.photo(prefer, tick, report, total) } finally { halt.at = Infinity; this.hurried = !!this.shot?.hurried || performance.now() - t0 > total - 500 }
   }
-  private async photo(prefer: Face[], tick?: (t: string) => Promise<void> | void, report?: (part: number, stage: string) => void) {
+  private async photo(prefer: Face[], tick?: (t: string) => Promise<void> | void, report?: (part: number, stage: string) => void, total = halt.total) {
       const b = board(this.page, this.quad); let far = 0; const tell = report && ((p: number, s: string) => report(far = Math.max(far, p), s))
-      const end = performance.now() + halt.total, left = (part = 1) => { const ms = Math.max(600, (end - performance.now()) * part); halt.at = performance.now() + ms; return ms }, spent = () => end - performance.now() < 500, room = (r: Rect): Quad => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }]
+      const end = performance.now() + total, left = (part = 1) => { const ms = Math.max(600, (end - performance.now()) * part); halt.at = performance.now() + ms; return ms }, spent = () => end - performance.now() < 500, room = (r: Rect): Quad => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }]
       let weak: Shot | null = null, some: Shot | null = null // the first is not a sure thing, the second only better than nothing
       const x = over(this.page, this.quad); if (x) { const s = new Shot(x.page, x.q, this.text, this.book, x.r, { page: this.page, edge: x.edge, frame: x.frame }); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left(0.65)) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && s.main.match > 0.6) { this.shot = s; this.room = room(x.edge); return this.main = s.main } if (ok) some = s }
       for (const on of b ? [b, null] : [null]) { if (some && spent()) break; const s = new Shot(this.page, on?.q ?? this.quad, this.text, this.book, on?.r); let ok = false; try { ok = await s.open(prefer.filter(f => !f.map), tick, tell, left(on ? 0.65 : 1)) } catch (e) { if ((e as Error).message !== 'unreadable') throw e } if (ok && !on && s.main.match < (s.rough ? 0.65 : 0.4)) { weak = s; continue } if (ok && (!on || s.raw > 0.3 && !(s.rough && s.main.match < 0.65))) { this.shot = s; if (on?.sure) this.room = room(on.r); return this.main = s.main } if (ok) some = s }
@@ -165,6 +167,7 @@ export class Session {
     this.cuts.push(1e9)
   }
 
+  again() { return new Session(this.page, this.quad, this.text, this.book) }
   origin() { return this.shot ? this.shot.origin() : { x: this.rect.x, y: this.rect.y } }
 
   /** Slant used when cutting between letters. */

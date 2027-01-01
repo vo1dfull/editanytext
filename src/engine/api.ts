@@ -8,14 +8,16 @@ let book: FontBook
 const pages = new Map<string, Page>(), sessions = new Map<string, Session>()
 const recent: Face[] = [] // fonts that matched before, tried first next time
 let busy = 0 // matches going on right now
+let drawn = 0 // when something was last drawn for somebody
 let wanted = '' // only the newest request keeps running
 
 export interface Match { faceKey: string; label: string; weight: number; italic: boolean; size: number; fill: number[]; match: number; textured: boolean; effects: string[]; options: { key: string; label: string; weight: number; italic: boolean; match: number }[]
+  hurried?: boolean // there was no time to try everything, see `better`
   room?: Quad } // the inner edge of the sign or label the words stand in, in page pixels, only when it is sure
-const sum = (r: FitResult, room?: Quad | null): Match => {
+const sum = (r: FitResult, room?: Quad | null, hurried = false): Match => {
   const s = r.style, seen = new Set<string>(), options: Match['options'] = []
   for (const a of [{ face: s.face, match: r.match }, ...r.alternatives]) { const id = a.face.label + a.face.weight + a.face.italic; if (seen.has(id)) continue; seen.add(id); options.push({ key: a.face.key, label: a.face.label, weight: a.face.weight, italic: a.face.italic, match: a.match }) }
-  return { faceKey: s.face.key, label: s.face.label, weight: s.face.weight, italic: s.face.italic, size: s.geom.size, fill: s.fill.map(Math.round), match: r.match, textured: r.textured, effects: [s.outline && 'outline', s.shadow && 'shadow', s.fill2 && 'gradient', s.geom.sigma > 0.6 && 'blur'].filter(Boolean) as string[], options: options.slice(0, 9), ...(room && { room }) }
+  return { faceKey: s.face.key, label: s.face.label, weight: s.face.weight, italic: s.face.italic, size: s.geom.size, fill: s.fill.map(Math.round), match: r.match, textured: r.textured, effects: [s.outline && 'outline', s.shadow && 'shadow', s.fill2 && 'gradient', s.geom.sigma > 0.6 && 'blur'].filter(Boolean) as string[], options: options.slice(0, 9), ...(room && { room }), ...(hurried && { hurried }) }
 }
 const put = (p: Page, a: Patch) => { for (let y = 0; y < a.h; y++) p.data.set(a.data.subarray(y * a.w * 4, (y + 1) * a.w * 4), ((a.y + y) * p.w + a.x) * 4) }
 /** A second copy of one page to try things on, put back afterwards. Copying a whole big page for every letter typed is slow. */
@@ -33,7 +35,7 @@ export const api = {
   want(sid: string) { wanted = sid },
   async open(sid: string, pid: string, quad: Quad, text: string, fonts: string[], names: string[], report?: (part: number, stage: string) => void): Promise<Match> {
     let far = -1; const tell = (part: number, stage: string) => { if (part > far) { far = part; report?.(Math.min(1, part), stage) } }
-    const old = sessions.get(sid); if (old && old.text === text) { tell(1, 'done'); return sum(old.main, old.room) }
+    const old = sessions.get(sid); if (old && old.text === text) { tell(1, 'done'); return sum(old.main, old.room, old.hurried) }
     tell(0, 'look')
     await book.init(); wanted = sid
     const tick = async () => { await new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0) }); if (wanted !== sid) throw new Error('stale') }
@@ -48,14 +50,21 @@ export const api = {
     busy++; try { await s.open([...new Set([...own, ...named, ...recent, ...kin])], tick, tell); await s.widen() } finally { busy-- }
     sessions.set(sid, s)
     const f = s.main.style.face; if (s.main.match > 0.93 && f.src !== 'pdf') { const i = recent.indexOf(f); if (i >= 0) recent.splice(i, 1); recent.unshift(f); recent.length = Math.min(recent.length, 5) }
-    tell(1, 'done'); return sum(s.main, s.room)
+    tell(1, 'done'); return sum(s.main, s.room, s.hurried)
+  },
+  /** Looks again without the hurry, while the first match is already on screen, and steps aside whenever somebody types. Gives nothing when it found nothing closer. */
+  async better(sid: string): Promise<Match | null> {
+    const old = sessions.get(sid); if (!old?.hurried) return null
+    wanted = sid; const tick = async () => { do await new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0) }); while (performance.now() - drawn < 500 && wanted === sid && await new Promise<boolean>(r => setTimeout(() => r(true), 40))); if (wanted !== sid || sessions.get(sid) !== old) throw new Error('stale') }
+    busy++; try { await tick(); const s = old.again(); await s.open([old.main.style.face], tick, undefined, 20000); await s.widen(); await tick(); old.hurried = false; if (s.main.match <= old.main.match + 0.02) return null; sessions.set(sid, s); return sum(s.main, s.room) } catch { return null } finally { busy-- }
   },
   has(sid: string) { return sessions.has(sid) },
   close(sid: string) { sessions.delete(sid) },
   async refit(sid: string, key: string) { const f = book.faces.get(key), s = sessions.get(sid)!; return sum(await s.refit(f!), s.room) },
-  render(sid: string, text: string, o: Overrides) { return sessions.get(sid)!.render(text, o) },
+  render(sid: string, text: string, o: Overrides) { drawn = performance.now(); return sessions.get(sid)!.render(text, o) },
   /** Same, but the texts right after it on the line move along when it gets longer or shorter. */
   async push(sid: string, pid: string, text: string, o: Overrides, after: string[]) {
+    drawn = performance.now()
     const s = sessions.get(sid)!, fs = after.map(k => sessions.get(k)).filter(f => !!f) as Session[], first = await s.render(text, o), dx = Math.round(first.grow + (o.dx ?? 0)), p = page(pid)
     if (!fs.length || !dx) return { ...first, grow: 0 }
     if (!spare || spare.id !== pid || spare.busy) spare = { page: { ...p, data: p.data.slice() }, id: pid, busy: false }

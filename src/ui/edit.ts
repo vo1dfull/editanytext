@@ -1,7 +1,7 @@
 import { units } from '../engine/raster'
 import type { Pt } from '../engine/types'
 import { type Doc, type Item, type Page, after, bounds, height, reach, sidOf, take, uid, width } from './doc'
-import { type Drawn, type Match, type Overrides, type Patch, type Quad, engine, start, watch } from './rpc'
+import { type Drawn, type Match, type Overrides, type Patch, type Quad, engine, start, watch, engineAt } from './rpc'
 import { type Lifted, type Shape, type Step, LEAST, MOST, axes, beside, lift, room, spot } from './size'
 import type { Stage } from './stage'
 
@@ -15,6 +15,7 @@ export interface Edit {
   next: Item[]; along: boolean; linked: Promise<unknown> | null // texts right after it that move when it grows
   all: boolean // also change the same words elsewhere
   fresh: boolean // newly added text
+  more: Promise<void> | null // still looking for a closer match
   dead: boolean; busy: Promise<void> | null; dirty: boolean
   go: Promise<void>
   put: { k: number; by: Pt; dx: number; dy: number } // how `drawn` was asked for
@@ -74,7 +75,7 @@ export class Editor {
 
   begin(page: Page, item: Item, o: { fresh?: boolean; from?: Item | null; caret?: 'all' | 'end' } = {}) {
     this.finish()
-    const e: Edit = { page, item, text: item.text, ov: { ...item.ov }, ready: false, match: item.match ?? null, drawn: null, all: false, next: item.style || o.fresh ? [] : item.moved?.map(m => m.was) ?? (item.under ? [] : after(page, item)), along: !item.under || !!item.moved, linked: null, fresh: !!o.fresh, dead: false, busy: null, dirty: false, go: Promise.resolve(), put: { k: 1, by: none, dx: 0, dy: 0 }, live: null, bare: null, lifting: null, up: null, tied: false, hold: null, past: [], future: [] }
+    const e: Edit = { page, item, text: item.text, ov: { ...item.ov }, ready: false, match: item.match ?? null, drawn: null, all: false, next: item.style || o.fresh ? [] : item.moved?.map(m => m.was) ?? (item.under ? [] : after(page, item)), along: !item.under || !!item.moved, linked: null, fresh: !!o.fresh, dead: false, more: null, busy: null, dirty: false, go: Promise.resolve(), put: { k: 1, by: none, dx: 0, dy: 0 }, live: null, bare: null, lifting: null, up: null, tied: false, hold: null, past: [], future: [] }
     this.cur = e; this.doc.prepare(page); const quiet = !item.style && !e.fresh ? watch(sidOf(page, item), part => { if (!e.dead && !e.ready) this.onpart(e, part) }) : () => {}
     const f = this.input; f.value = e.text; this.onchange(); f.focus({ preventScroll: true }); if (o.caret === 'end') f.setSelectionRange(f.value.length, f.value.length); else f.select()
     e.go = this.chain.then(async () => {
@@ -102,6 +103,7 @@ export class Editor {
         e.linked = this.link(page, e.next, () => !e.dead).then(ok => { e.next = ok; e.linked = null; e.tied = true; if (ok.length && !e.dead) return this.draw(e).then(() => { if (this.cur === e) void this.lift() }) })
         e.linked.catch(() => {})
       }
+      if (!item.style && !e.fresh && e.match?.hurried && engineAt() === 'worker') { e.more = this.closer(e).catch(x => console.error(x)).finally(() => { e.more = null; if (this.cur === e) this.onchange() }); this.onchange() }
     })
     e.go.then(quiet, quiet); e.go.catch(x => { if (e.dead) return; this.say((x as Error).message === 'stale' ? 'That changed while it was being matched. Try again.' : 'Could not match this text. Try boxing it again.', true); console.error(x); if (this.cur === e) this.cancel() })
   }
@@ -116,6 +118,14 @@ export class Editor {
   }
   private pushed(l: Item[], dx: number) { const m = (q: Quad) => q.map(v => ({ x: v.x + dx, y: v.y })) as Quad; return dx ? l.map(n => ({ was: n, now: { ...n, id: uid(), quad: m(n.quad), box: m(n.quad), match: undefined } as Item })) : [] }
 
+  /** The first match ran out of time. It is on screen already, so the rest of the fonts get their turn now, and the words are drawn again if one is closer. */
+  private async closer(e: Edit) {
+    const sid = sidOf(e.page, e.item); await e.linked?.catch(() => {}); if (e.dead) return
+    const m = await engine.better(sid); if (!m || e.dead) return
+    if (e.ov.faceKey) await engine.refit(sid, e.ov.faceKey)
+    while (e.live && this.cur === e) await new Promise(r => setTimeout(r, 100)) // not under a moving hand
+    if (e.dead) return; e.match = m; e.bare = null; e.up = null; await this.draw(e); if (this.cur === e) void this.lift()
+  }
   /** Redraws with the latest text. Only one drawing runs at a time and it always ends on the newest text. */
   draw(e: Edit): Promise<void> {
     e.dirty = true
@@ -261,7 +271,7 @@ export class Editor {
     
     return this.chain = this.chain.then(async () => {
       try {
-        await e.go; if (e.along && e.linked) await e.linked; await e.busy; if (e.dirty) await this.draw(e)
+        await e.go; if (e.along && e.linked) await e.linked; if (e.more) { await Promise.race([e.more, new Promise(r => setTimeout(r, 5000))]); if (e.more) { void engine.want(''); await e.more } } await e.busy; if (e.dirty) await this.draw(e)
         if (e.dead || !e.drawn) return
         const { page, item } = e, d = e.drawn, doc = this.doc, clean = !item.style && e.text === item.orig && same(e.ov, {})
         const patch: Patch = { x: d.x, y: d.y, w: d.w, h: d.h, data: d.data }, under = d.w ? take(page.px, page.w, patch) : null
@@ -294,7 +304,7 @@ export class Editor {
 
   cancel() {
     const e = this.cur; if (!e) return
-    e.dead = true; this.cur = null; this.input.blur(); if (!e.ready) void engine.want('')
+    e.dead = true; this.cur = null; this.input.blur(); if (!e.ready || e.more) void engine.want('')
     if (e.item.after) this.chain = this.chain.then(() => { this.doc.write(e.page, e.item.after!); this.stage.try(null); this.doc.onpaint(e.page, e.item.after) }); else this.stage.try(null)
     this.onchange()
   }

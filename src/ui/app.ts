@@ -494,7 +494,7 @@ const openTune = (t: typeof tune) => { tune = t; if (t && touch()) ed.input.blur
 function editBar(e: NonNullable<typeof ed.cur>) {
   const f = $('fit'), m = e.match, s = $('style'); s.hidden = !e.ready; s.setAttribute('aria-expanded', String(!!tune)); ed.input.placeholder = e.fresh ? 'Type the new words' : e.item.text ? 'Leave empty to remove it' : 'Type here'
   if (!e.ready) { if (f.firstChild !== fit.el) { fit = bar(); fit.set(null, e.item.style || e.fresh ? 'Getting ready' : 'Matching the style'); f.replaceChildren(fit.el) } f.dataset.font = ''; return }
-  const added = !!e.item.style, q = m?.match ?? 0, t = added ? m ? 'Copied from the words nearby' : 'Nothing nearby to copy' : e.ov.faceKey ? 'Your font' : verdict(q)
+  const added = !!e.item.style, q = m?.match ?? 0, t = added ? m ? 'Copied from the words nearby' : 'Nothing nearby to copy' : e.ov.faceKey ? 'Your font' : verdict(q) + (e.more ? ', still looking' : '')
   f.dataset.font = `${faceNow(e)}, ${px1(sizeOf())} px`; f.replaceChildren(!added && !e.ov.faceKey && q < 0.9 ? h('button', { onclick: () => openTune('font') }, h('span', null, t), h('u', null, 'See others')) : h('span', null, t))
 }
 function editTray(e: NonNullable<typeof ed.cur>): Node[] { const n = e.ready ? ed.twins(e).length : 0; return n ? [toggle(`Change the other ${n === 1 ? 'one' : n} too`, e.all, v => { e.all = v })] : [] }

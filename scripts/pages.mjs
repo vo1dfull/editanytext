@@ -336,7 +336,7 @@ export const PAGES = [{
         <figure>${img('worm-before', 640, 380, 'An AI made poster of a worm with glasses. The line under the title says Liiterary instead of Literary.')}<figcaption>What the AI wrote</figcaption></figure>
         <figure>${img('worm-after', 640, 380, 'The same poster. The line now says A Mythical Literary Worm, spelled correctly in a similar old typeface.')}<figcaption>After changing the word</figcaption></figure>
       </div>
-      <p class="under">The first try came out too pale. Tapping “See others” under the text box fixed it. The poster is <a href="https://commons.wikimedia.org/wiki/File:VermisScriptor.jpg">VermisScriptor on Wikimedia Commons</a>, public domain.</p>
+      <p class="under">You see a quick match first. If there was more to try, it keeps looking while you type and swaps in a closer one. The poster is <a href="https://commons.wikimedia.org/wiki/File:VermisScriptor.jpg">VermisScriptor on Wikimedia Commons</a>, public domain.</p>
       <h2 class="gap">How to fix yours</h2>
       <ol class="how">
         <li><h3>Download the picture</h3><p>Save the full size one from the AI tool. A screenshot of it is smaller and softer.</p></li>

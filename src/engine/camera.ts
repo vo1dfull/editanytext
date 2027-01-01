@@ -64,6 +64,7 @@ export class Shot {
   private like = -1 // how much the found letters look like the real ones, 0..1
   private odd: Map<number, Odd> | null = null // words in another cut of the font
   private fade: number[] | null = null // how strong the ink is along the line, where light falls on it unevenly
+  hurried = false // time ran out before every font had its turn
   rough = false // the paper was too busy for the usual look
   private behind: Float32Array | null = null // what the words hide where they run over the edge of a sign
   private kn = 1 // how much of the grain is left inside the ink
@@ -100,7 +101,7 @@ export class Shot {
     const al = isolate(f.J, f.w, f.h, f.quad), back = al.back ?? Float32Array.from(f.J, (_, i) => lit.ref[i % 3]); this.flat = { J: al.J, w: f.w, h: f.h, quad: f.quad, back };
     // On busy paper nobody has looked yet at what belongs to the lines around this one.
     if (!al.back) { const m = inkMap({ J: f.J, w: f.w, h: f.h, quad: f.quad, ref: lit.ref, noise: ns }, true); if (m) al.alien = strangers(m, f.w, f.h, f.quad) }
-    lap('light'); const hit = await this.search({ prefer, tick, tell: (p, s) => report?.(0.05 + p * 0.62, s) }); if (!hit?.cands.length) return false; lap('search')
+    lap('light'); const hit = await this.search({ prefer, tick, tell: (p, s) => report?.(0.05 + p * 0.62, s) }); if (!hit?.cands.length) return false; lap('search'); this.hurried = performance.now() > this.stop
 
     // What belongs to somebody else, back on the picture.
     this.alien = new Uint8Array(w * h); this.rules = al.rules.map(u => ({ u, mask: new Uint8Array(w * h) }))
@@ -108,7 +109,7 @@ export class Shot {
     for (const u of this.rules) u.mask = dilate(u.mask, w, h, 1) as Uint8Array
     this.ground = this.lay(this.rect, I, lit); lap('mask')
     const on = (c: Cand) => ({ ...c, g: zoom(onPic(run, f, c.g), 1 / k) }), res = await this.land(hit.cands.map(on), hit.part, (hit.rest ?? []).map(on), tick, p => report?.(0.67 + p * 0.3, 'fit'))
-    lap('land'); if (this.raw < 0.08) { T["no: match"] = this.raw * 1000; return false }
+    lap('land'); if (performance.now() > this.until) this.hurried = true; if (this.raw < 0.08) { T["no: match"] = this.raw * 1000; return false }
     this.main = res; this.fits.set('', res); this.fits.set(res.style.face.key, res); this.separate(); lap('cut'); return true
   }
   private lit!: Lit
@@ -175,7 +176,9 @@ export class Shot {
     { const c = done[0], l = layout(c.face, text); let apart = true; if (l.join.some(n => n > 1) && Math.abs(c.g.track) < c.g.size * 0.015) { const t = refine(F.R, text, { ...c, g: { ...c.g, apart: true } }, few(text), 1, hunch(c, p.L * k2)); apart = t.E <= c.E; if (apart) done[0] = t } if (apart) done[0] = { ...done[0], g: { ...done[0].g, apart } } }
     // Every word onto its own ink.
     for (let n = 0; n < 2 && !timeUp(); n++) { const t = this.nudge(done[0], F.R, text); if (!t) break; const r = refine(F.R, text, t, few(text), 3, hunch(t, p.L * k2)); if (r.E > done[0].E * 0.985) break; done[0] = r; T.nudge = n + 1 }
-    const win = this.weigh(refine({ ...F.R, draft: false }, text, done[0], all(text, p.L), 2, hunch(done[0], p.L * k2)), F.R, text)
+    // How dark, thick and sharp the ink is gets its own time. Left half done, even the right font comes out pale and soft.
+    const at = halt.at; halt.at = Math.max(at, performance.now() + 1500)
+    const win = this.weigh(refine({ ...F.R, draft: false }, text, done[0], all(text, p.L), 2, hunch(done[0], p.L * k2)), F.R, text); halt.at = at
     if (rest && !late()) await this.mix(win, F.R, text)
     const ev = win.ev!
     const raw = score(F.R, win.E), sure = this.like < 0 ? raw : verdict(this.like), fair = (m: number) => Math.min(sure, m * sure / Math.max(0.05, raw)); this.like = -1; this.raw = raw
